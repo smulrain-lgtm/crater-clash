@@ -1,0 +1,51 @@
+# Crater Clash graphics roadmap
+
+The aim is to raise visual quality while keeping the game a single static file that runs smoothly on an iPhone. Most improvements are worked out once, when a map is built, so they cost little or nothing per frame.
+
+Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` dropped
+
+## Ground rules
+
+- No build step, no external assets beyond the existing Google Fonts link.
+- Frame budget: well under 16 ms per frame (60 fps) on the oldest supported iPhone.
+- Every phase keeps the automated checks green: overview screenshots, mechanic tests and CPU-vs-CPU soak runs.
+- New looks are prototyped on **Frostfang Peaks** first, with before-and-after screenshots, and rolled out to all 17 maps only after sign-off.
+
+## Tooling
+
+- [x] Hidden frame-time readout: add `#fps` to the URL.
+- [x] Graphics setting, High / Low, in the menu. Low turns off the heavier per-frame effects.
+
+## Phase 1: biggest gains, little risk
+
+| # | Item | Status | Notes |
+|---|------|--------|-------|
+| 1.1 | Terrain shading: light-facing edge highlights, shade on edges facing away (overhangs), depth darkening below the surface | `[x]` | Live on Frostfang Peaks only. Preview on any map with `#shadeall`. Adds about 60–90 ms to map loading |
+| 1.2 | Crater rims lit the same way as the original terrain | `[x]` | Only the area around each new crater is relit |
+| 1.3 | Soft drop shadow from the terrain onto the background | `[x]` | Silhouette canvas, one extra draw per frame; off on Graphics: Low |
+| 1.4 | Explosions: glowing fireball, lingering wind-blown smoke, debris coloured from the terrain that was hit, shockwave | `[x]` | All maps. Also fixed a long-standing bug that stopped the shockwave ring from ever drawing |
+| 1.5 | Critter animation: squash and stretch on landing, blinking, idle bob, walk cycle, white hit flash | `[x]` | All maps |
+| 1.6 | Cached critter and helmet drawings, drawn once and reused | `[x]` | Drawn at 4× resolution so they stay sharp when zoomed in |
+| 1.7 | Sign-off on the Frostfang Peaks prototype, then roll terrain shading out to all 17 maps | `[~]` | Waiting for your review. Rollout is a one-line change (`shadeOn`) |
+
+## Phase 2: atmosphere
+
+| # | Item | Status | Notes |
+|---|------|--------|-------|
+| 2.1 | Colour tint per map and soft darkening at the screen edges | `[ ]` | |
+| 2.2 | Glows: lava, lasers, fire geysers, lit windows, muzzle flash | `[ ]` | |
+| 2.3 | Background layers fade into haze with distance; richer backgrounds | `[ ]` | |
+| 2.4 | Water and liquids: shimmer, shoreline foam, ripples where things land | `[ ]` | |
+| 2.5 | Sharper close zoom: detail texture at screen resolution, or rebuilding only the area on screen at a higher resolution | `[ ]` | Doubling the 2000×1000 terrain image would cost about 32 MB, too risky on older phones |
+
+## Phase 3: optional, larger investment
+
+| # | Item | Status | Notes |
+|---|------|--------|-------|
+| 3.1 | Hand-drawn original art for critters, props and backgrounds, embedded in the file | `[ ]` | Needs an art direction decision first |
+| 3.2 | WebGL renderer (for example PixiJS): proper lighting, bloom, shaders | `[ ]` | Effectively a rewrite of the drawing code; only if Phases 1–2 hit a performance ceiling |
+
+## Change log
+
+- 2026-12-14: Roadmap created. Phase 1 prototype started.
+- 2026-12-14: Phase 1 prototype complete (1.1–1.6). Terrain shading is on for Frostfang Peaks only, pending sign-off. Explosions and critter animation apply to every map. Added the Graphics High/Low setting and the `#fps` readout. All mechanic tests and CPU-vs-CPU soak runs pass, with shading forced on every map.
