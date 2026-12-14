@@ -54,6 +54,10 @@ body.busy #home{pointer-events:auto}
 #powTrack{position:relative;flex:1;width:8px;border-radius:4px;background:rgba(255,255,255,.14)}
 #powTrack i{position:absolute;left:0;right:0;bottom:0;height:60%;border-radius:4px;background:var(--acc)}
 #powTrack b{position:absolute;left:50%;bottom:60%;width:26px;height:26px;margin:0 0 -13px -13px;border-radius:50%;background:#fff;border:3px solid var(--acc);box-shadow:0 2px 0 rgba(0,0,0,.35)}
+#camc{position:fixed;left:calc(var(--sl) + 10px);top:50%;transform:translateY(-50%);display:none;flex-direction:column;gap:8px}
+#camc .b{width:44px;height:44px;border-radius:14px}
+@media(hover:hover) and (pointer:fine){body.play #camc{display:flex}}
+.kb{display:none}@media(hover:hover) and (pointer:fine){.kb{display:inline}}
 #pow.off,body.busy #pow{opacity:.35;pointer-events:none}
 #tray{position:fixed;right:calc(var(--sr) + 10px);bottom:calc(var(--sb) + 96px);display:none;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;background:rgba(8,12,24,.92);padding:8px;border-radius:16px;border:1px solid var(--line);width:min(680px,calc(100vw - 20px - var(--sl) - var(--sr)));max-height:calc(100dvh - 110px - var(--sb) - var(--st));overflow:auto;-webkit-overflow-scrolling:touch;z-index:5}
 #tray.open{display:grid}
@@ -126,6 +130,11 @@ h1 span{display:block;color:#fff;text-shadow:0 4px 0 #1f4fa8,0 8px 18px rgba(0,0
     </div>
   </div>
   <div id="pow" role="slider" tabindex="0" aria-label="Power" aria-valuemin="5" aria-valuemax="100" aria-valuenow="60"><span id="powVal">60%</span><div id="powTrack"><i></i><b></b></div></div>
+  <div id="camc" aria-label="Camera">
+    <button class="b" id="zin" aria-label="Zoom in" title="Zoom in (+)"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button class="b" id="zout" aria-label="Zoom out" title="Zoom out (−)"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    <button class="b" id="zctr" aria-label="Centre on your critter" title="Centre on current critter (C)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+  </div>
   <div id="tray"></div>
 </div>
 <div id="banner"></div>
@@ -135,7 +144,7 @@ h1 span{display:block;color:#fff;text-shadow:0 4px 0 #1f4fa8,0 8px 18px rgba(0,0
     <div>
       <h1>Crater<span>Clash</span></h1>
       <p class="tag">Turn-based artillery with 14 weapons, from shotguns to a thermonuclear warhead. Blast the CPU squad off the map.</p>
-      <p class="how">Drag anywhere to set the angle, and slide the power bar on the right to set the power. Then tap Fire. Pinch to zoom, and drag with two fingers to look around. Hold the arrows to walk and tap the up arrow to jump. Wind pushes rockets. Big weapons have limited ammo: grab parachute crates for more. On iPhone, use Share, then Add to Home Screen to play full screen.</p>
+      <p class="how">Drag anywhere to set the angle, and slide the power bar on the right to set the power. Then tap Fire. Pinch to zoom, and drag with two fingers to look around. Hold the arrows to walk and tap the up arrow to jump. Wind pushes rockets. Big weapons have limited ammo: grab parachute crates for more. <span class="kb">On a laptop: scroll or trackpad-pinch to zoom at the pointer, right-drag (or drag during the CPU's turn) to pan, Shift + arrow keys to pan, + and − to zoom, C to recentre, M for the map view.</span> On iPhone, use Share, then Add to Home Screen to play full screen.</p>
     </div>
     <div>
       <div class="cards" id="cards"></div>
@@ -579,14 +588,19 @@ function update(dt){T+=dt;
   G.shake*=Math.exp(-dt*8);G.flash=Math.max(0,G.flash-dt*0.8)}
 
 function baseScale(){return clamp(Math.min(Math.max(vh/560,vw/1200),vw/640),0.3,1.6)}
+function camBase(){return G.cur?{x:G.cur.x,y:G.cur.y-40}:{x:W/2,y:H/2}}
+/* Keeps a camera centre inside the same bounds camUpdate enforces, so pan offsets can't drift off the map and then feel 'stuck'. */
+function camClamp(s,x,y){const hw=vw/2/s,hh=vh/2/s,mn=hh-380,mx=H-hh+40;return{x:W+200>2*hw?clamp(x,hw-100,W-hw+100):W/2,y:mn>mx?(mn+mx)/2:clamp(y,mn,mx)}}
 function camUpdate(dt){let s,x,y,bx=null,by=null;
   if(G.mode!=='play'||G.overview){s=Math.min(vw/W,vh/(H*0.92));x=W/2;y=H*0.54}
-  else{s=baseScale()*G.zoom;const p=G.proj[0];if(p){x=p.x;y=p.y}else{if(G.cur){x=G.cur.x;y=G.cur.y-40}else{x=W/2;y=H/2}bx=x;by=y;x+=G.pan.x;y+=G.pan.y}}
-  const k=G.pinching?1:1-Math.exp(-dt*(G.proj.length?6:3.5));cam.s+=(s-cam.s)*k;cam.x+=(x-cam.x)*k;cam.y+=(y-cam.y)*k;
+  else{s=baseScale()*G.zoom;const p=G.proj[0];if(p){x=p.x;y=p.y}else{const b=camBase();bx=b.x;by=b.y;
+    if(G.mode==='play'&&!G.paused&&keys.Shift){const sp=900*dt/s;G.pan.x+=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*sp;G.pan.y+=((keys.ArrowDown?1:0)-(keys.ArrowUp?1:0))*sp}
+    const c=camClamp(s,bx+G.pan.x,by+G.pan.y);x=c.x;y=c.y;G.pan.x=x-bx;G.pan.y=y-by}}
+  const k=(G.pinching||G.snap)?1:1-Math.exp(-dt*(G.proj.length?6:3.5));G.snap=false;cam.s+=(s-cam.s)*k;cam.x+=(x-cam.x)*k;cam.y+=(y-cam.y)*k;
   const hw=vw/2/cam.s,hh=vh/2/cam.s;
   cam.x=W+200>2*hw?clamp(cam.x,hw-100,W-hw+100):W/2;
   const mn=hh-380,mx=H-hh+40;cam.y=mn>mx?(mn+mx)/2:clamp(cam.y,mn,mx);
-  if(G.pinching&&bx!==null){G.pan.x=cam.x-bx;G.pan.y=cam.y-by}}
+  if((G.pinching||panDrag)&&bx!==null){G.pan.x=cam.x-bx;G.pan.y=cam.y-by}}
 
 /* ---------- render ---------- */
 function drawBG(){ctx.setTransform(dpr,0,0,dpr,0,0);const l=G.lvl;let gr=ctx.createLinearGradient(0,0,0,vh);
@@ -723,6 +737,14 @@ $('#tray').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
 /* ---------- input ---------- */
 const ptrs=new Map();let aimId=null,pinch=null,aimSave=null;
 const zMin=()=>Math.min(vw/W,vh/H)*0.9/baseScale(),zMax=3;
+let panDrag=null;
+/* Laptop camera (#camc, wheel, right-drag, keys). zoomAt keeps the world point under (mx,my) fixed, the way map apps zoom,
+   and leaves the map overview by starting from the camera's actual scale rather than G.zoom. */
+function leaveOverview(){if(!G.overview)return;G.overview=false;$('#view').classList.remove('on');G.zoom=clamp(cam.s/baseScale(),zMin(),zMax);const b=camBase();G.pan={x:cam.x-b.x,y:cam.y-b.y}}
+function zoomAt(mx,my,f){if(G.mode!=='play'||G.proj.length)return;const wx=(mx-vw/2)/cam.s+cam.x,wy=(my-vh/2)/cam.s+cam.y;leaveOverview();
+  G.zoom=clamp(cam.s/baseScale()*f,zMin(),zMax);const s=baseScale()*G.zoom,b=camBase();G.pan.x=wx-(mx-vw/2)/s-b.x;G.pan.y=wy-(my-vh/2)/s-b.y;G.snap=true}
+function panBy(dx,dy){if(G.mode!=='play'||G.proj.length)return;leaveOverview();G.pan.x-=dx/cam.s;G.pan.y-=dy/cam.s;G.snap=true}
+function recentre(){if(G.mode!=='play')return;G.overview=false;$('#view').classList.remove('on');G.zoom=1;G.pan={x:0,y:0}}
 function setAim(e){const u=G.cur;if(!humanTurn())return;const wx=(e.clientX-vw/2)/cam.s+cam.x,wy=(e.clientY-vh/2)/cam.s+cam.y,dx=wx-u.x,dy=wy-(u.y-2);
   if(Math.hypot(dx,dy)<2)return;u.aim=Math.atan2(dy,dx)}
 const ballistic=()=>WD[G.weapon].k==='ball';
@@ -736,16 +758,24 @@ function syncPow(){if(G.mode!=='play')return;powEl.classList.toggle('off',!balli
   powTr.querySelector('i').style.height=k+'%';powTr.querySelector('b').style.bottom=k+'%';$('#powVal').textContent=k+'%';powEl.setAttribute('aria-valuenow',k)}
 function setTgt(e){G.tgt={x:(e.clientX-vw/2)/cam.s+cam.x,y:(e.clientY-vh/2)/cam.s+cam.y}}
 function twoPts(){const v=[...ptrs.values()];return{d:Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y)||1,mx:(v[0].x+v[1].x)/2,my:(v[0].y+v[1].y)/2}}
-cv.addEventListener('pointerdown',e=>{audio();closeTray();ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});try{cv.setPointerCapture(e.pointerId)}catch(_){}
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('pointerdown',e=>{audio();closeTray();
+  if(e.pointerType==='mouse'&&(e.button===1||e.button===2||(e.button===0&&G.mode==='play'&&!humanTurn()))){e.preventDefault();panDrag={id:e.pointerId,x:e.clientX,y:e.clientY};try{cv.setPointerCapture(e.pointerId)}catch(_){}return}
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});try{cv.setPointerCapture(e.pointerId)}catch(_){}
   if(ptrs.size===2){if(aimId!==null&&aimSave&&G.cur){G.cur.aim=aimSave.a;G.cur.power=aimSave.p}aimId=null;
     if(G.mode==='play'){const t=twoPts();pinch={d:t.d,z:G.zoom,mx:t.mx,my:t.my};G.pinching=true;G.overview=false;$('#view').classList.remove('on')}return}
   if(ptrs.size===1&&humanTurn()){aimId=e.pointerId;if(WD[G.weapon].k==='target'){aimSave=null;setTgt(e)}else{aimSave={a:G.cur.aim,p:G.cur.power};setAim(e)}}});
-cv.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+cv.addEventListener('pointermove',e=>{if(panDrag&&e.pointerId===panDrag.id){panBy(e.clientX-panDrag.x,e.clientY-panDrag.y);panDrag.x=e.clientX;panDrag.y=e.clientY;return}
+  if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pinch&&ptrs.size>=2){const t=twoPts();G.zoom=clamp(pinch.z*t.d/pinch.d,zMin(),zMax);G.pan.x-=(t.mx-pinch.mx)/cam.s;G.pan.y-=(t.my-pinch.my)/cam.s;pinch.mx=t.mx;pinch.my=t.my;return}
   if(e.pointerId===aimId){if(WD[G.weapon].k==='target')setTgt(e);else setAim(e)}});
-const endPtr=e=>{ptrs.delete(e.pointerId);if(e.pointerId===aimId)aimId=null;if(ptrs.size<2&&pinch){pinch=null;G.pinching=false}};
+const endPtr=e=>{if(panDrag&&e.pointerId===panDrag.id)panDrag=null;ptrs.delete(e.pointerId);if(e.pointerId===aimId)aimId=null;if(ptrs.size<2&&pinch){pinch=null;G.pinching=false}};
 cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endPtr);
-cv.addEventListener('wheel',e=>{e.preventDefault();if(G.mode!=='play')return;G.overview=false;G.zoom=clamp(G.zoom*Math.exp(-e.deltaY*0.0015),zMin(),zMax)},{passive:false});
+cv.addEventListener('wheel',e=>{e.preventDefault();if(G.mode!=='play')return;const u=e.deltaMode===1?16:1;
+  if(e.shiftKey&&!e.ctrlKey){panBy(-(e.deltaX||e.deltaY)*u,0);return}
+  if(!e.ctrlKey&&Math.abs(e.deltaX)>Math.abs(e.deltaY)){panBy(-e.deltaX*u,0);return}
+  zoomAt(e.clientX,e.clientY,Math.exp(-e.deltaY*u*(e.ctrlKey?0.01:0.0015)))},{passive:false});
+$('#zin').addEventListener('click',()=>zoomAt(vw/2,vh/2,1.3));$('#zout').addEventListener('click',()=>zoomAt(vw/2,vh/2,1/1.3));$('#zctr').addEventListener('click',recentre);
 function holdBtn(id,dir){const b=$('#'+id);const on=e=>{e.preventDefault();audio();G.hold=dir;b.classList.add('on')},off=()=>{if(G.hold===dir)G.hold=0;b.classList.remove('on')};
   b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off)}
 holdBtn('left',-1);holdBtn('right',1);
@@ -763,11 +793,14 @@ $('#eNext').addEventListener('click',()=>{const won=$('#eTitle').textContent==='
 const keys={};
 addEventListener('keydown',e=>{if(G.mode!=='play')return;keys[e.key]=true;const u=G.cur;
   if(e.key===' '||e.key==='Enter'){e.preventDefault();fire()}if(e.key==='w'||e.key==='W')jump();
+  if(e.key==='+'||e.key==='='){zoomAt(vw/2,vh/2,1.25);e.preventDefault()}if(e.key==='-'||e.key==='_'){zoomAt(vw/2,vh/2,0.8);e.preventDefault()}
+  if(e.key==='c'||e.key==='C')recentre();if(e.key==='m'||e.key==='M'){G.overview=!G.overview;$('#view').classList.toggle('on',G.overview)}
+  if(e.shiftKey&&e.key.indexOf('Arrow')===0){e.preventDefault();return}
   if(humanTurn()){if(e.key==='ArrowUp'){u.power=clamp(u.power+0.02,0.05,1);e.preventDefault()}if(e.key==='ArrowDown'){u.power=clamp(u.power-0.02,0.05,1);e.preventDefault()}
     const f=Math.cos(u.aim)>=0?1:-1;if(e.key==='ArrowLeft'){u.aim-=0.03*f;e.preventDefault()}if(e.key==='ArrowRight'){u.aim+=0.03*f;e.preventDefault()}
     if(e.key>='0'&&e.key<='9'){const w=ORDER[(+e.key+9)%10];if(canUse(G.team,w)&&!(G.shotsLeft<2&&w!=='shotgun')){setWeapon(w);G.hw=w;G.tgt=null;G.overview=WD[w].k==='target'}}}
   if(e.key==='a'||e.key==='A')G.hold=-1;if(e.key==='d'||e.key==='D')G.hold=1});
-addEventListener('keyup',e=>{keys[e.key]=false;if('aAdD'.indexOf(e.key)>=0)G.hold=0});
+addEventListener('keyup',e=>{keys[e.key]=false;if(e.key==='Shift')for(const k of['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'])keys[k]=false;if('aAdD'.indexOf(e.key)>=0)G.hold=0});
 document.addEventListener('gesturestart',e=>e.preventDefault());
 document.addEventListener('dblclick',e=>e.preventDefault());
 
@@ -786,7 +819,7 @@ function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;acc+=dt;
   while(acc>=1/60){update(1/60);acc-=1/60}
   camUpdate(dt);render();hud();syncPow();requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
-window.__cc={G,startGame,fire,cam,WD,ORDER,setWeapon,canUse};
+window.__cc={G,startGame,fire,cam,WD,ORDER,setWeapon,canUse,zoomAt,panBy,recentre};
 }
 </script>
 </body>
