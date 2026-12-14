@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Crater Clash</title>
-<meta name="claude:search" content="Crater Clash is a turn-based artillery game for phones: your squad of helmeted critters battles a computer squad across destructible terrain. Drag to set the angle, slide the power bar, and pick from 14 weapons with limited ammo, from bazooka and shotgun to laser, cluster bomb, TNT, flamethrower, bunker buster, airstrike, MOAB, a thermonuclear warhead and teleport, then grab parachute supply crates. Four battlegrounds: snowy mountains, an undersea reef, a low-gravity space station and a volcano. A classic artillery or tank-style shooter.">
+<meta name="claude:search" content="Crater Clash is a turn-based artillery game for phones: your squad of helmeted critters battles a computer squad across destructible terrain. Drag to set the angle, slide the power bar, and pick from 15 weapons with limited ammo, from bazooka and shotgun to laser, cluster bomb, TNT, flamethrower, bunker buster, airstrike, MOAB, a thermonuclear warhead and teleport, then grab parachute supply crates. Four battlegrounds: snowy mountains, an undersea reef, a low-gravity space station and a volcano. A classic artillery or tank-style shooter.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -143,7 +143,7 @@ h1 span{display:block;color:#fff;text-shadow:0 4px 0 #1f4fa8,0 8px 18px rgba(0,0
   <div class="mbox">
     <div>
       <h1>Crater<span>Clash</span></h1>
-      <p class="tag">Turn-based artillery with 14 weapons, from shotguns to a thermonuclear warhead. Blast the CPU squad off the map.</p>
+      <p class="tag">Turn-based artillery with 15 weapons, from shotguns to a thermonuclear warhead. Blast the CPU squad off the map.</p>
       <p class="how">Drag anywhere to set the angle, and slide the power bar on the right to set the power. Then tap Fire. Pinch to zoom, and drag with two fingers to look around. Hold the arrows to walk and tap the up arrow to jump. Wind pushes rockets. Big weapons have limited ammo: grab parachute crates for more. <span class="kb">On a laptop: scroll or trackpad-pinch to zoom at the pointer, right-drag (or drag during the CPU's turn) to pan, Shift + arrow keys to pan, + and − to zoom, C to recentre, M for the map view.</span> On iPhone, use Share, then Add to Home Screen to play full screen.</p>
     </div>
     <div>
@@ -252,31 +252,33 @@ const LV=[
 const SKILL={easy:{a:7,p:0.12},normal:{a:2.6,p:0.05},hard:{a:0.8,p:0.018}};
 /* Projectile physics. r = blast radius, dmg = centre damage, wind = how much wind moves it. */
 const PD={
- bazooka:{wind:1,r:46,dmg:50},
- grenade:{wind:0.3,r:42,dmg:46,bounce:0.55,fuse:3},
+ bazooka:{wind:1,r:46,dmg:25},
+ grenade:{wind:0.3,r:42,dmg:50,bounce:0.55,fuse:3},
  howitzer:{wind:0,r:60,dmg:70,kb:1.4},
  cluster:{wind:1,r:30,dmg:30,split:5},
- bomblet:{wind:0.3,r:22,dmg:20,bounce:0.5,fuse:1.4},
+ bomblet:{wind:0.3,r:22,dmg:20},
  buster:{wind:0,r:40,dmg:60,drill:250},
  nuke:{wind:0,r:180,dmg:100,nuke:1},
  bomb:{wind:1,r:32,dmg:30},
  moab:{wind:0.3,r:130,dmg:90,chute:150,moab:1},
  tnt:{wind:0,r:70,dmg:75,bounce:0.15,fuse:5}};
-/* Weapons: k = how it is used (ball, line, place, target); a = starting ammo, -1 = unlimited; round = first round it can be used. */
+/* Weapons: k = how it is used (ball, line, place, target); a = starting ammo, -1 = unlimited, 0 = crates only; round = first round it can be used. */
+const SG_RANGE=260,MG_RANGE=1800,MG_SPREAD=0.07;
 const WD={
- bazooka:{n:'Bazooka',d:'50 dmg, drifts with wind',k:'ball',a:-1},
- grenade:{n:'Grenade',d:'46 dmg, bounces, 3 s fuse',k:'ball',a:-1},
- shotgun:{n:'Shotgun',d:'2 straight shots of 25',k:'line',a:-1},
- mgun:{n:'Machine gun',d:'10 rounds of 6',k:'line',a:-1},
+ bazooka:{n:'Bazooka',d:'25 dmg, drifts with wind',k:'ball',a:-1},
+ grenade:{n:'Grenade',d:'50 dmg, bounces, 3 s fuse',k:'ball',a:3},
+ shotgun:{n:'Shotgun',d:'2 shots of 25, short range',k:'line',a:5},
+ mgun:{n:'Machine gun',d:'10 rounds of 6, spread widens with range',k:'line',a:5},
  laser:{n:'Laser gun',d:'35 to all in line, through walls',k:'line',a:2},
  howitzer:{n:'Howitzer',d:'70 dmg, no wind, min 50% power',k:'ball',a:2,minP:0.5,vm:1.15},
- cluster:{n:'Cluster bomb',d:'30, then 5 bomblets of 20',k:'ball',a:2},
+ cluster:{n:'Cluster bomb',d:'Splits in the air: 30 + 5 bomblets of 20',k:'ball',a:2},
  tnt:{n:'TNT',d:'75 dmg at your feet, 5 s to run',k:'place',a:2},
- flame:{n:'Flamethrower',d:'Short cone, burns 3 turns',k:'line',a:2},
+ flame:{n:'Flamethrower',d:'Up to 60, very short range, burns 3 turns',k:'line',a:2},
  buster:{n:'Bunker buster',d:'60 dmg, drills 250 px down',k:'ball',a:1},
  airstrike:{n:'Airstrike',d:'5 bombs of 30 on a target',k:'target',a:1},
- moab:{n:'MOAB',d:'90 dmg, huge shockwave',k:'target',a:1,round:3},
- nuke:{n:'Thermonuclear',d:'100 core + fallout zone',k:'ball',a:1,round:5,vm:0.8},
+ warthog:{n:'Warthog',d:'Strafing run: 10 rounds of 6 in a line',k:'target',a:1},
+ moab:{n:'MOAB',d:'90 dmg, huge shockwave',k:'target',a:1,round:5},
+ nuke:{n:'Thermonuclear',d:'Crates only. 100 core + fallout zone',k:'ball',a:0,round:5,vm:0.8},
  teleport:{n:'Teleport',d:'Move anywhere, uses turn',k:'target',a:1}};
 const ORDER=Object.keys(WD);
 const IC={
@@ -290,6 +292,7 @@ const IC={
  tnt:'<svg viewBox="0 0 24 24"><rect x="4" y="9" width="4" height="12"/><rect x="10" y="9" width="4" height="12"/><rect x="16" y="9" width="4" height="12"/><path d="M12 9V5l3-2"/></svg>',
  flame:'<svg viewBox="0 0 24 24"><path d="M12 21c-4 0-6-3-6-6 0-4 4-6 4-11 3 2 7 6 7 11 0 3-2 6-5 6z"/></svg>',
  buster:'<svg viewBox="0 0 24 24"><path d="M12 2v13M8 11l4 9 4-9M8 6h8"/></svg>',
+ warthog:'<svg viewBox="0 0 24 24"><path d="M2 11h15l5 1.5-5 1.5H5z"/><path d="M3 11L2 6h2l4 5M9 14l2 4h2l-1-4M7 10.5h4"/><path d="M14 17l-2 4M17 17l-2 4" stroke-dasharray="1.5 1.5"/></svg>',
  airstrike:'<svg viewBox="0 0 24 24"><path d="M2 9l8-1 5-5h2l-2 5 7 1-7 1 2 5h-2l-5-5-8-1z"/><path d="M7 18v2M12 18v3M17 18v2"/></svg>',
  moab:'<svg viewBox="0 0 24 24"><path d="M12 7c2.5 0 4 2 4 5v5l-4 4-4-4v-5c0-3 1.5-5 4-5z"/><path d="M4 7a8 5 0 0 1 16 0M4 7l8 0M20 7l-8 0"/></svg>',
  nuke:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.5"/><path d="M10 10L7 5M14 10l3-5M12 14v5"/></svg>',
@@ -332,7 +335,7 @@ function startGame(i){buildLevel(i);prefs.lvl=i;store.set('lvl',i);
   G.units=spots.map((s,k)=>{const team=k%2;return{x:s.x,y:s.y,vx:0,vy:0,hp:100,team,name:NAMES[team][Math.floor(k/2)],alive:true,ground:false,aim:s.x<W/2?-Math.PI/4:-Math.PI*3/4,power:0.6,burn:0}});
   G.total=[0,1].map(t=>G.units.filter(u=>u.team===t).length*100);
   const am={};for(const w of ORDER)am[w]=WD[w].a;
-  Object.assign(G,{mode:'play',proj:[],parts:[],texts:[],tracers:[],beams:[],graves:[],crates:[],embers:[],fallout:[],flame:null,flash:0,ammo:[Object.assign({},am),Object.assign({},am)],team:1,ptr:[-1,-1],cur:null,state:'resolve',stT:0,weapon:'bazooka',hw:'bazooka',burst:null,shotsLeft:2,returnToAim:false,overview:false,timer:45,turns:0,round:0,hold:0,walkAcc:0,shake:0,paused:false,ai:null,first:true,zoom:1,pan:{x:0,y:0},pinching:false,tgt:null,statusDone:false,retreatT:0,cw:null});
+  Object.assign(G,{mode:'play',proj:[],parts:[],texts:[],tracers:[],beams:[],graves:[],crates:[],embers:[],fallout:[],flame:null,jet:null,flash:0,ammo:[Object.assign({},am),Object.assign({},am)],team:1,ptr:[-1,-1],cur:null,state:'resolve',stT:0,weapon:'bazooka',hw:'bazooka',burst:null,shotsLeft:2,returnToAim:false,overview:false,timer:45,turns:0,round:0,hold:0,walkAcc:0,shake:0,paused:false,ai:null,first:true,zoom:1,pan:{x:0,y:0},pinching:false,tgt:null,statusDone:false,retreatT:0,cw:null});
   const g=G.L.g;G.vmax=1100*Math.sqrt(g/600)*G.L.vmul;G.jumpV=Math.sqrt(2*g*46);G.jumpVx=115*Math.sqrt(g/600);G.fallV=Math.sqrt(2*g*170);G.kb=Math.sqrt(g/600);
   $('#wlab').textContent=G.L.wlab;
   document.body.classList.add('play');show('menu',false);show('end',false);show('pause',false);setWeapon('bazooka');
@@ -358,6 +361,7 @@ function stepProj(p,dt,sim){p.t+=dt;const d=PD[p.type];
         return'boom'}}
     else if(solid(nx,ny)){const nn=normal(nx,ny),dot=p.vx*nn[0]+p.vy*nn[1];if(dot<0){p.vx-=2*dot*nn[0];p.vy-=2*dot*nn[1]}p.vx*=d.bounce;p.vy*=d.bounce;if(!sim&&dot<-90)sfx.bounce();break}
     p.x=nx;p.y=ny}
+  if(!sim&&p.splitAt&&!p.split&&p.t>=p.splitAt)return'split';
   if(d.fuse&&p.t>=(p.fuse||d.fuse))return'boom';
   if(p.x<-400||p.x>W+400||p.y>H+80)return'gone';
   return null}
@@ -405,10 +409,16 @@ function detonate(p){const d=PD[p.type];
     for(let i=0;i<40;i++)G.parts.push({k:G.lvl===1?'bubble':'smoke',x:p.x+R(-60,60),y:p.y-R(0,120),vx:R(-40,40),vy:R(-160,-60),life:R(1.5,3),max:3,r:R(16,30)});noiseHit(600,30,2.5,1);return}
   if(d.moab){explode(p.x,p.y,d.r,d.dmg,{shallow:1,kbR:300,kb:1.6});G.flash=0.45;return}
   explode(p.x,p.y,d.r,d.dmg,{kb:d.kb||1});
-  if(d.split)for(let i=0;i<d.split;i++)G.proj.push({type:'bomblet',x:p.x,y:p.y-6,vx:R(-230,230)*G.kb,vy:R(-420,-220)*G.kb,t:0,fuse:R(1.1,1.7),owner:null})}
+  if(d.split&&!p.split)for(let i=0;i<d.split;i++)G.proj.push({type:'bomblet',x:p.x,y:p.y-6,vx:R(-230,230)*G.kb,vy:R(-420,-220)*G.kb,t:0,fuse:R(1.1,1.7),owner:null})}
 
-function hitscan(u,ang,dmg,cr,kb){const dx=Math.cos(ang),dy=Math.sin(ang);let x=u.x+dx*14,y=u.y-2+dy*14;const x1=x,y1=y;
-  for(let s=0;s<1500;s+=3){x+=dx*3;y+=dy*3;if(x<-50||x>W+50||y<-300||y>H+50)break;
+/* Cluster bomb: the casing opens two thirds of the way along its flight (worked out by simulating the shot at launch),
+   scattering impact-fused bomblets while the casing flies on and still hits for its own 30. */
+function flightTime(q){for(let i=0;i<900;i++){const r=stepProj(q,1/60,true);if(r)return r==='boom'?q.t:q.t}return q.t}
+function airburst(p){p.split=true;const d=PD[p.type];
+  for(let i=0;i<d.split;i++)G.proj.push({type:'bomblet',x:p.x,y:p.y,vx:p.vx*0.85+R(-170,170),vy:p.vy*0.6+R(-160,40),t:0,owner:null});
+  G.parts.push({k:'ring',x:p.x,y:p.y,r:18,life:0.3,max:0.3});sparks(p.x,p.y);tone(900,300,0.15,0.07,'square')}
+function hitscan(u,ang,dmg,cr,kb,rng){const dx=Math.cos(ang),dy=Math.sin(ang);let x=u.x+dx*14,y=u.y-2+dy*14;const x1=x,y1=y;
+  for(let s=0;s<(rng||1500);s+=3){x+=dx*3;y+=dy*3;if(x<-50||x>W+50||y<-300||y>H+50)break;
     for(const v of G.units){if(!v.alive||v===u)continue;if((v.x-x)*(v.x-x)+(v.y-y)*(v.y-y)<(UR+1)*(UR+1)){damage(v,dmg);v.vx+=dx*kb*G.kb;v.vy+=dy*kb*G.kb-50*G.kb;v.ground=false;sparks(x,y);G.tracers.push({x1,y1,x2:x,y2:y,life:0.15});return}}
     if(hitCrate(x,y)){G.tracers.push({x1,y1,x2:x,y2:y,life:0.15});return}
     if(solid(x,y)){carve(x,y,cr);for(const v of G.units)if(v.alive&&Math.hypot(v.x-x,v.y-y)<cr+UR)v.ground=false;sparks(x,y);G.tracers.push({x1,y1,x2:x,y2:y,life:0.15});return}}
@@ -425,7 +435,7 @@ function tpBurst(x,y){for(let i=0;i<24;i++){const a=R(0,7),s=R(60,200);G.parts.p
 
 /* ---------- crates and status effects ---------- */
 function rollCrate(){const r=Math.random(),pick=a=>a[Math.floor(Math.random()*a.length)];
-  if(r<0.6)return[pick(['laser','howitzer','cluster','tnt','flame']),2];if(r<0.9)return[pick(['buster','airstrike','teleport']),1];if(r<0.98)return['moab',1];return['nuke',1]}
+  if(r<0.6)return[pick(['laser','howitzer','cluster','tnt','flame']),2];if(r<0.9)return[pick(['buster','airstrike','warthog','teleport']),1];if(r<0.98)return['moab',1];return['nuke',1]}
 function dropCrate(){G.crates.push({x:R(150,W-150),y:-60,vy:0,ground:false,boom:false,item:rollCrate()})}
 function stepCrates(dt){const ch=G.lvl===1?45:G.lvl===2?55:80;
   for(let i=G.crates.length-1;i>=0;i--){const c=G.crates[i];
@@ -451,15 +461,16 @@ function tpOk(x,y){if(x<30||x>W-30||y<-150||y>G.L.deathY-40)return false;
   for(const o of[[0,0],[0,-UR],[0,UR],[-UR,0],[UR,0]])if(solid(x+o[0],y+o[1]))return false;
   for(let yy=y;yy<G.L.deathY;yy+=3)if(solid(x,yy))return true;return false}
 function fire(){const u=G.cur;if(!u||!u.alive)return;if(!(humanTurn()||G.state==='cpu'))return;
-  const w=G.weapon,d=WD[w];if(!canUse(G.team,w))return;
+  const w=G.weapon,d=WD[w],second=w==='shotgun'&&G.shotsLeft<2;if(!second&&!canUse(G.team,w))return;
   if(d.k==='target'){if(!G.tgt){banner('Tap the map','to choose a target');return}
     if(w==='teleport'&&!tpOk(G.tgt.x,G.tgt.y)){banner("Can't teleport there",'Pick open space with ground below');return}}
   closeTray();G.overview=false;$('#view').classList.remove('on');G.pan={x:0,y:0};
-  if(d.a>0)G.ammo[G.team][w]--;
+  if(d.a>=0&&!second)G.ammo[G.team][w]--;
   G.state='resolve';G.stT=0;
   const ox=u.x+Math.cos(u.aim)*16,oy=u.y-2+Math.sin(u.aim)*16;
-  if(d.k==='ball'){const p=Math.max(u.power,d.minP||0.08),v=p*G.vmax*(d.vm||1);G.proj.push({type:w,x:ox,y:oy,vx:Math.cos(u.aim)*v,vy:Math.sin(u.aim)*v,t:0,owner:u});if(w==='nuke')tone(70,260,1.4,0.14,'sawtooth');else sfx.launch()}
-  else if(w==='shotgun'){hitscan(u,u.aim,25,14,230);sfx.shot();G.shotsLeft--;G.returnToAim=G.shotsLeft>0}
+  if(d.k==='ball'){const p=Math.max(u.power,d.minP||0.08),v=p*G.vmax*(d.vm||1);const q={type:w,x:ox,y:oy,vx:Math.cos(u.aim)*v,vy:Math.sin(u.aim)*v,t:0,owner:u};
+    if(PD[w].split)q.splitAt=flightTime(Object.assign({},q))*2/3;G.proj.push(q);if(w==='nuke')tone(70,260,1.4,0.14,'sawtooth');else sfx.launch()}
+  else if(w==='shotgun'){hitscan(u,u.aim,25,14,230,SG_RANGE);sfx.shot();G.shotsLeft--;G.returnToAim=G.shotsLeft>0}
   else if(w==='mgun')G.burst={n:10,t:0,u};
   else if(w==='laser')laser(u);
   else if(w==='flame'){G.flame={t:2,e:0,u,hits:new Map()};noiseHit(900,300,2,0.25)}
@@ -467,17 +478,19 @@ function fire(){const u=G.cur;if(!u||!u.alive)return;if(!(humanTurn()||G.state==
     let nf=null,nd=1e9;for(const v of G.units)if(v.alive&&v.team!==u.team){const dd=Math.abs(v.x-u.x);if(dd<nd){nd=dd;nf=v}}G.rdir=nf&&nf.x>u.x?-1:1;G.rst=0;G.rlx=u.x;
     if(!isCpu(G.team))banner('Run!','5 seconds to get clear');sfx.blip()}
   else if(w==='airstrike'){for(let i=0;i<5;i++)G.proj.push({type:'bomb',x:G.tgt.x+(i-2)*40,y:-90-i*28,vx:0,vy:150,t:0,owner:null});tone(420,140,1.2,0.08,'sawtooth')}
+  else if(w==='warthog'){const dir=G.tgt.x>=u.x?1:-1;let top=G.tgt.y;for(let x=G.tgt.x-700;x<=G.tgt.x+700;x+=20){const sy=surfaceAt(clamp(x,0,W-1));if(sy>=0)top=Math.min(top,sy)}
+    G.jet={x:G.tgt.x-dir*1400,y:Math.max(-240,Math.min(G.tgt.y-300,top-110)),dir,tx:G.tgt.x,ty:G.tgt.y,n:0,flash:0,team:u.team};noiseHit(400,1600,2.2,0.22)}
   else if(w==='moab'){G.proj.push({type:'moab',x:G.tgt.x,y:-160,vx:0,vy:40,t:0,owner:null});tone(300,110,1.4,0.1,'sawtooth')}
   else if(w==='teleport'){tpBurst(u.x,u.y);u.x=G.tgt.x;u.y=G.tgt.y;u.vx=0;u.vy=0;u.ground=false;tpBurst(u.x,u.y);tone(400,1600,0.4,0.08,'sine')}
   updateWbtn()}
-function stable(){if(G.proj.length||G.burst||G.flame||G.embers.length)return false;for(const u of G.units)if(u.alive&&!u.ground)return false;return true}
+function stable(){if(G.proj.length||G.jet||G.burst||G.flame||G.embers.length)return false;for(const u of G.units)if(u.alive&&!u.ground)return false;return true}
 function nextTurn(){G.team=1-G.team;const list=G.units.filter(u=>u.team===G.team);let i=G.ptr[G.team];
   for(let k=0;k<list.length;k++){i=(i+1)%list.length;if(list[i].alive)break}
   G.ptr[G.team]=i;G.cur=list[i];G.wind=G.L.wind?Math.round(R(-1,1)*G.L.wind):0;G.timer=45;G.shotsLeft=2;G.returnToAim=false;G.walkAcc=0;G.turns++;G.round=Math.ceil(G.turns/2);
   G.overview=false;G.pan={x:0,y:0};G.tgt=null;$('#view').classList.remove('on');
   let sub='';
   if(G.turns>1&&G.crates.length<2&&Math.random()<0.3){dropCrate();sub='Supply drop incoming'}
-  if(G.team===0&&G.round===3)sub='MOAB unlocked';if(G.team===0&&G.round===5)sub='Thermonuclear unlocked';
+  if(G.team===0&&G.round===5)sub='MOAB and crate nukes unlocked';
   if(!isCpu(G.team)){G.state='aim';setWeapon(canUse(G.team,G.hw)?G.hw:'bazooka');if(WD[G.weapon].k==='target')G.overview=true;
     banner(G.first?'Your turn':G.cur.name+"'s turn",G.first?'Drag to aim, then tap Fire':sub);G.first=false}
   else{G.state='think';setWeapon('bazooka');banner('CPU: '+G.cur.name,sub);const tok=G.turns;setTimeout(()=>{if(G.turns===tok&&G.state==='think')cpuStart()},700)}}
@@ -512,7 +525,7 @@ function cpuStart(){const u=G.cur;if(!u||!u.alive){G.state='resolve';G.stT=0;ret
   if(best){G.cw={c:best,t:3,lx:u.x,st:0};G.state='cpuwalk'}else{G.state='think';aiPlan()}}
 function aiPlan(){const u=G.cur;if(!u||!u.alive){G.state='resolve';G.stT=0;return}
   const t=u.team,sk=SKILL[prefs.skill],foes=G.units.filter(v=>v.alive&&v.team!==t),easy=prefs.skill==='easy';
-  const COST={howitzer:60,cluster:60,laser:60,flame:40,tnt:60,buster:90,airstrike:120,moab:220,nuke:350};
+  const COST={grenade:20,warthog:60,howitzer:60,cluster:60,laser:60,flame:40,tnt:60,buster:90,airstrike:120,moab:220,nuke:350};
   const minFoe=(x,y)=>{let m=1e9;for(const v of foes)m=Math.min(m,Math.hypot(v.x-x,v.y-y));return m};
   let best={s:-1e9,w:'bazooka',ang:u.aim,p:0.6};
   const take=c=>{c.s-=(COST[c.w]||0)*(easy?R(0,0.6):1);if(c.s>best.s)best=c};
@@ -523,16 +536,18 @@ function aiPlan(){const u=G.cur;if(!u||!u.alive){G.state='resolve';G.stT=0;retur
         let s=scoreAt(x,y,pd.r,pd.dmg,u,{core:pd.nuke});if(w==='cluster')s+=scoreAt(x,y,60,45,u)*0.6;
         take({s:s*10-minFoe(x,y)*0.08-(w==='grenade'?4:0),w,ang,p})}}}
     if(canUse(t,'laser'))for(const v of foes)take({s:laserScore(u,Math.atan2(v.y-u.y+2,v.x-u.x))*10,w:'laser',ang:Math.atan2(v.y-u.y+2,v.x-u.x),p:0.5});
-    if(canUse(t,'flame')){const rng=G.lvl===1?75:150;for(const v of foes){const d=Math.hypot(v.x-u.x,v.y-u.y);if(d<rng&&clearLine(u,v)){const dm=Math.min(v.hp,30);take({s:(dm+15+(v.hp<=30?30:0))*8,w:'flame',ang:Math.atan2(v.y-u.y,v.x-u.x),p:0.5})}}}
+    if(canUse(t,'flame')){const rng=G.lvl===1?45:90;for(const v of foes){const d=Math.hypot(v.x-u.x,v.y-u.y);if(d<rng&&clearLine(u,v)){const dm=Math.min(v.hp,50);take({s:(dm+15+(v.hp<=50?30:0))*8,w:'flame',ang:Math.atan2(v.y-u.y,v.x-u.x),p:0.5})}}}
     if(canUse(t,'tnt')&&foes.some(v=>Math.hypot(v.x-u.x,v.y-u.y)<90))take({s:scoreAt(u.x,u.y+UR-6,70,75,u,{noSelf:1})*10,w:'tnt',ang:u.aim,p:u.power});
     for(const w of['airstrike','moab']){if(!canUse(t,w))continue;for(const v of foes)for(let off=-120;off<=120;off+=40){const x0=v.x+off;let s=0;
       if(w==='moab'){const r=sim({type:'moab',x:x0,y:-160,vx:0,vy:40,t:0,owner:null},900);if(r)s=scoreAt(r.x,r.y,130,90,u)}
       else for(let i=0;i<5;i++){const r=sim({type:'bomb',x:x0+(i-2)*40,y:-90-i*28,vx:0,vy:150,t:0,owner:null},900);if(r)s+=scoreAt(r.x,r.y,32,30,u)}
-      take({s:s*10,w,tx:x0,ty:v.y})}}}
+      take({s:s*10,w,tx:x0,ty:v.y})}}
+    if(canUse(t,'warthog'))for(const v of foes){let s=0;for(const o of G.units){if(!o.alive||Math.abs(o.x-v.x)>92||Math.abs(o.y-v.y)>70)continue;let dm=Math.min(o.hp,14);if(o.hp<=14)dm+=30;s+=o.team===t?-dm*1.5:dm}
+      take({s:s*10,w:'warthog',tx:v.x,ty:v.y})}}
   else best.s=-1e9;
-  for(const v of foes){const d=Math.hypot(v.x-u.x,v.y-u.y);if(d>900||!clearLine(u,v))continue;const ang=Math.atan2(v.y-u.y,v.x-u.x);
-    const sg=(Math.min(v.hp,G.shotsLeft*25)+(v.hp<=G.shotsLeft*25?30:0))*10*(d<500?0.95:0.75);if(sg>best.s)best={s:sg,w:'shotgun',ang,p:0.5};
-    if(G.shotsLeft===2){const mgd=Math.min(v.hp,60*(d<350?0.7:0.45));const mg=(mgd+(v.hp<=mgd?30:0))*10;if(mg>best.s)best={s:mg,w:'mgun',ang,p:0.5}}}
+  for(const v of foes){const d=Math.hypot(v.x-u.x,v.y-u.y);if(d>MG_RANGE-100||!clearLine(u,v))continue;const ang=Math.atan2(v.y-u.y,v.x-u.x);
+    if(d<SG_RANGE-UR&&(G.shotsLeft<2||canUse(t,'shotgun'))){const sg=(Math.min(v.hp,G.shotsLeft*25)+(v.hp<=G.shotsLeft*25?30:0))*10*0.95-(G.shotsLeft===2?30:0);if(sg>best.s)best={s:sg,w:'shotgun',ang,p:0.5}}
+    if(G.shotsLeft===2&&canUse(t,'mgun')){const mgd=Math.min(v.hp,60*Math.min(0.85,UR/(MG_SPREAD*d+1)));const mg=(mgd+(v.hp<=mgd?30:0))*10-30;if(mg>best.s)best={s:mg,w:'mgun',ang,p:0.5}}}
   if(G.shotsLeft<2&&best.w!=='shotgun'){G.returnToAim=false;G.state='resolve';G.stT=0;return}
   if(best.s<-30&&G.shotsLeft===2&&canUse(t,'teleport')){const sp=tpSpot(u,foes);if(sp)best={s:1,w:'teleport',tx:sp.x,ty:sp.y}}
   setWeapon(best.w);const k=WD[best.w].k;
@@ -560,18 +575,25 @@ function update(dt){T+=dt;
     if(u.alive){if(!isCpu(G.team)){if(G.hold)walk(u,G.hold,dt)}
       else if(G.retreatT<4.6&&G.retreatT>1){walk(u,G.rdir,dt);if(Math.abs(u.x-G.rlx)<0.3){G.rst+=dt;if(G.rst>0.35){doJump(u);G.rst=-0.8}}else{G.rst=0;G.rlx=u.x}}}
     if(G.retreatT<=0){G.state='resolve';G.stT=0}}
-  if(G.burst){G.burst.t-=dt;if(G.burst.t<=0){const b=G.burst;if(b.u.alive){hitscan(b.u,b.u.aim+R(-0.05,0.05),6,7,70);sfx.shot()}b.n--;b.t=0.08;if(b.n<=0)G.burst=null}}
+  if(G.burst){G.burst.t-=dt;if(G.burst.t<=0){const b=G.burst;if(b.u.alive){hitscan(b.u,b.u.aim+R(-MG_SPREAD,MG_SPREAD),6,7,70,MG_RANGE);sfx.shot()}b.n--;b.t=0.08;if(b.n<=0)G.burst=null}}
+  /* Warthog: flies in level from the shooter's side and walks 10 rounds across a 162 px strip centred on the target,
+     each fired from the plane's nose at a steep dive angle so you can see the tracers stitch along the ground. */
+  if(G.jet){const j=G.jet;j.x+=j.dir*780*dt;j.flash=Math.max(0,j.flash-dt);
+    if(Math.random()<0.6)G.parts.push({k:G.lvl===1?'bubble':'smoke',x:j.x-j.dir*40,y:j.y-10,vx:-j.dir*40,vy:-8,life:0.5,max:0.5,r:3});
+    while(j.n<10){const ax=j.tx+(j.n-4.5)*18*j.dir,lead=Math.max(160,(j.ty-j.y)*0.75);if((j.x-(ax-j.dir*lead))*j.dir<0)break;
+      const sx=j.x+j.dir*62,sy=j.y+3;hitscan({x:sx,y:sy+2},Math.atan2(j.ty-sy,ax-sx)+R(-0.03,0.03),6,7,70,1600);sfx.shot();j.flash=0.06;j.n++}
+    if((j.x-(j.tx+j.dir*1500))*j.dir>0)G.jet=null}
   if(G.flame){const f=G.flame;f.t-=dt;f.e-=dt;
-    while(f.e<=0&&f.t>0&&f.u.alive){f.e+=0.03;const a=f.u.aim+R(-0.18,0.18),sp=R(380,460)*(G.lvl===1?0.5:1);G.embers.push({x:f.u.x+Math.cos(f.u.aim)*16,y:f.u.y-2+Math.sin(f.u.aim)*16,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.38,max:0.38})}
-    if((f.t<=0||!f.u.alive)&&!G.embers.length){f.hits.forEach((acc,v)=>{if(v.alive){damage(v,Math.min(30,Math.round(acc)));v.burn=3;floatText(v.x,v.y-44,'On fire','#ffb347')}});G.flame=null}}
+    while(f.e<=0&&f.t>0&&f.u.alive){f.e+=0.03;const a=f.u.aim+R(-0.18,0.18),sp=R(380,460)*(G.lvl===1?0.5:1);G.embers.push({x:f.u.x+Math.cos(f.u.aim)*16,y:f.u.y-2+Math.sin(f.u.aim)*16,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.23,max:0.23})}
+    if((f.t<=0||!f.u.alive)&&!G.embers.length){f.hits.forEach((acc,v)=>{if(v.alive){damage(v,Math.min(60,Math.round(acc)));v.burn=3;floatText(v.x,v.y-44,'On fire','#ffb347')}});G.flame=null}}
   for(let i=G.embers.length-1;i>=0;i--){const e=G.embers[i];e.life-=dt;let dead=e.life<=0;
     for(let s=0;s<3&&!dead;s++){e.x+=e.vx*dt/3;e.y+=e.vy*dt/3-8*dt;
-      for(const v of G.units)if(v.alive&&G.flame&&v!==G.flame.u&&Math.abs(v.x-e.x)<UR+3&&Math.abs(v.y-e.y)<UR+3){G.flame.hits.set(v,(G.flame.hits.get(v)||0)+1.1);dead=true;break}
+      for(const v of G.units)if(v.alive&&G.flame&&v!==G.flame.u&&Math.abs(v.x-e.x)<UR+3&&Math.abs(v.y-e.y)<UR+3){G.flame.hits.set(v,(G.flame.hits.get(v)||0)+2.6);dead=true;break}
       if(!dead&&solid(e.x,e.y)){if(Math.random()<0.25)carve(e.x,e.y,5);dead=true}}
     if(dead)G.embers.splice(i,1)}
   for(let i=G.proj.length-1;i>=0;i--){const p=G.proj[i],r=stepProj(p,dt,false);
     if(p.type==='bazooka'||p.type==='howitzer'||p.type==='nuke'||p.type==='cluster')G.parts.push({k:G.lvl===1?'bubble':'smoke',x:p.x,y:p.y,vx:0,vy:-10,life:0.6,max:0.6,r:p.type==='nuke'?7:4});
-    if(r==='boom'){G.proj.splice(i,1);detonate(p)}else if(r==='gone')G.proj.splice(i,1)}
+    if(r==='split')airburst(p);else if(r==='boom'){G.proj.splice(i,1);detonate(p)}else if(r==='gone')G.proj.splice(i,1)}
   for(const v of G.units){stepUnit(v,dt);if(v.alive&&v.burn>0&&Math.random()<0.3)G.parts.push({k:'fire',x:v.x+R(-6,6),y:v.y-R(0,8),vx:R(-10,10),vy:-40,life:0.4,max:0.4,r:R(3,5)})}
   stepCrates(dt);
   if(G.state==='resolve'){if(stable()){G.stT+=dt;if(G.stT>0.7){
@@ -593,6 +615,7 @@ function camBase(){return G.cur?{x:G.cur.x,y:G.cur.y-40}:{x:W/2,y:H/2}}
 function camClamp(s,x,y){const hw=vw/2/s,hh=vh/2/s,mn=hh-380,mx=H-hh+40;return{x:W+200>2*hw?clamp(x,hw-100,W-hw+100):W/2,y:mn>mx?(mn+mx)/2:clamp(y,mn,mx)}}
 function camUpdate(dt){let s,x,y,bx=null,by=null;
   if(G.mode!=='play'||G.overview){s=Math.min(vw/W,vh/(H*0.92));x=W/2;y=H*0.54}
+  else if(G.jet){const j=G.jet;s=Math.min(baseScale()*G.zoom,vh/(j.ty-j.y+300));x=j.tx;y=(j.ty+j.y)/2+20}
   else{s=baseScale()*G.zoom;const p=G.proj[0];if(p){x=p.x;y=p.y}else{const b=camBase();bx=b.x;by=b.y;
     if(G.mode==='play'&&!G.paused&&keys.Shift){const sp=900*dt/s;G.pan.x+=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*sp;G.pan.y+=((keys.ArrowDown?1:0)-(keys.ArrowUp?1:0))*sp}
     const c=camClamp(s,bx+G.pan.x,by+G.pan.y);x=c.x;y=c.y;G.pan.x=x-bx;G.pan.y=y-by}}
@@ -636,11 +659,26 @@ function drawUnit(u,active){const c=ctx,f=Math.cos(u.aim)>=0?1:-1,col=COLS[u.tea
 function label(s,x,y,col,size){const c=ctx,fs=Math.max(size||11,(size||12)/Math.max(cam.s,0.45));c.font='900 '+fs+'px Nunito,sans-serif';c.textAlign='center';c.lineWidth=3;c.strokeStyle='rgba(0,0,0,.75)';c.strokeText(s,x,y);c.fillStyle=col||'#ffd23f';c.fillText(s,x,y)}
 function cross(x,y,r,col){const c=ctx;c.lineCap='round';c.beginPath();c.arc(x,y,r,0,7);c.moveTo(x-r*1.6,y);c.lineTo(x-r*0.55,y);c.moveTo(x+r*0.55,y);c.lineTo(x+r*1.6,y);c.moveTo(x,y-r*1.6);c.lineTo(x,y-r*0.55);c.moveTo(x,y+r*0.55);c.lineTo(x,y+r*1.6);
   c.strokeStyle='#0d0f14';c.lineWidth=r*0.65;c.stroke();c.strokeStyle=col||'#ffd23f';c.lineWidth=r*0.28;c.stroke();c.lineCap='butt'}
+/* Original twin-tail ground-attack jet in side view, drawn facing +x and mirrored by direction. */
+function drawJet(j){const c=ctx;c.save();c.translate(j.x,j.y);c.scale(j.dir*1.25,1.25);c.lineJoin='round';
+  c.fillStyle='#4b535d';c.beginPath();c.moveTo(-40,-5);c.lineTo(-54,-27);c.lineTo(-45,-27);c.lineTo(-31,-5);c.closePath();c.fill();
+  c.fillStyle='#6c7580';c.beginPath();c.moveTo(-50,-4);c.lineTo(36,-6);c.quadraticCurveTo(52,-3,54,1);c.quadraticCurveTo(50,6,36,6);c.lineTo(-50,4);c.closePath();c.fill();
+  c.strokeStyle='#2c3238';c.lineWidth=1.2;c.stroke();
+  c.fillStyle='#565f69';c.beginPath();c.ellipse(-20,-11,13,5,0,0,7);c.fill();c.stroke();c.fillStyle='#22272c';c.beginPath();c.ellipse(-32,-11,2.5,4,0,0,7);c.fill();
+  c.fillStyle='#4b535d';c.beginPath();c.moveTo(-10,2);c.lineTo(16,2);c.lineTo(8,9);c.lineTo(-16,9);c.closePath();c.fill();
+  c.fillStyle='#9fdcff';c.beginPath();c.ellipse(30,-7,9,4.5,0,Math.PI,0);c.fill();c.strokeStyle='#2c3238';c.stroke();
+  c.fillStyle=COLS[j.team];c.fillRect(-46,-2,10,4);c.fillRect(-49,-22,5,4);
+  c.fillStyle='#22272c';c.fillRect(52,0,7,2);
+  if(j.flash>0){c.fillStyle='rgba(255,220,90,.95)';c.beginPath();c.moveTo(59,1);c.lineTo(72,-4);c.lineTo(68,1);c.lineTo(72,6);c.closePath();c.fill()}
+  c.restore()}
 function drawAim(u){const c=ctx,w=G.weapon,d=WD[w],fs=Math.max(11,12/Math.max(cam.s,0.6)),ly=u.y+UR+fs+6;
   if(d.k==='target'){const t=G.tgt;if(!t){label('Tap the map to choose a target',u.x,ly);return}
     const ok=w!=='teleport'||tpOk(t.x,t.y),col=ok?'#ffd23f':'#ff5a3c',sc=1/Math.max(cam.s,0.35);
     if(w==='airstrike'||w==='moab'){c.strokeStyle='rgba(13,15,20,.65)';c.setLineDash([8*sc,8*sc]);c.lineWidth=2*sc;c.beginPath();c.moveTo(t.x,t.y-2000);c.lineTo(t.x,t.y);c.stroke();c.setLineDash([])}
     if(w==='airstrike')for(let i=-2;i<=2;i++){c.fillStyle='#0d0f14';c.beginPath();c.arc(t.x+i*40,t.y,4*sc,0,7);c.fill()}
+    if(w==='warthog'){const dir=t.x>=u.x?1:-1;c.strokeStyle='rgba(13,15,20,.7)';c.lineWidth=2*sc;c.setLineDash([6*sc,5*sc]);c.beginPath();c.moveTo(t.x-81,t.y);c.lineTo(t.x+81,t.y);c.stroke();c.setLineDash([]);
+      for(let i=0;i<10;i++){c.fillStyle='#0d0f14';c.beginPath();c.arc(t.x+(i-4.5)*18,t.y,2.6*sc,0,7);c.fill()}
+      const ay=t.y-34*sc;c.strokeStyle='#ffd23f';c.lineWidth=3*sc;c.beginPath();c.moveTo(t.x-40*dir,ay);c.lineTo(t.x+40*dir,ay);c.moveTo(t.x+28*dir,ay-8*sc);c.lineTo(t.x+40*dir,ay);c.lineTo(t.x+28*dir,ay+8*sc);c.stroke()}
     if(w==='moab'){c.strokeStyle='rgba(255,90,60,.7)';c.lineWidth=2*sc;c.beginPath();c.arc(t.x,t.y,208,0,7);c.stroke()}
     if(w==='teleport'){c.strokeStyle=col;c.lineWidth=2;c.setLineDash([4,3]);c.beginPath();c.arc(t.x,t.y,UR+3,0,7);c.stroke();c.setLineDash([])}
     cross(t.x,t.y,8*sc,col);label(w==='teleport'?(ok?'Teleport here':'No room here'):d.n,t.x,t.y-22*sc,col);return}
@@ -653,8 +691,11 @@ function drawAim(u){const c=ctx,w=G.weapon,d=WD[w],fs=Math.max(11,12/Math.max(ca
       if(dist>=14){dist=0;n++;c.beginPath();c.arc(x,y,3.2*Math.max(0.6,1-n*0.012),0,7);c.fill();c.stroke()}}
     if(apex){c.strokeStyle='#ffd23f';c.lineWidth=2.5;c.beginPath();c.arc(x,y,6,0,7);c.stroke()}}
   else if(w==='laser'){c.strokeStyle='rgba(255,40,70,.6)';c.lineWidth=1.6;c.beginPath();c.moveTo(u.x+Math.cos(u.aim)*20,u.y-2+Math.sin(u.aim)*20);c.lineTo(u.x+Math.cos(u.aim)*1400,u.y-2+Math.sin(u.aim)*1400);c.stroke()}
-  else if(w==='flame'){const rng=G.lvl===1?80:160;c.fillStyle='rgba(255,120,30,.18)';c.strokeStyle='#2a0c00';c.lineWidth=2;c.beginPath();c.moveTo(u.x,u.y-2);c.arc(u.x,u.y-2,rng,u.aim-0.18,u.aim+0.18);c.closePath();c.fill();c.stroke()}
-  else{c.strokeStyle='#1a0603';c.setLineDash([7,5]);c.lineWidth=3;c.beginPath();c.moveTo(u.x+Math.cos(u.aim)*20,u.y-2+Math.sin(u.aim)*20);c.lineTo(u.x+Math.cos(u.aim)*240,u.y-2+Math.sin(u.aim)*240);c.stroke();c.setLineDash([])}
+  else if(w==='flame'){const rng=G.lvl===1?50:100;c.fillStyle='rgba(255,120,30,.18)';c.strokeStyle='#2a0c00';c.lineWidth=2;c.beginPath();c.moveTo(u.x,u.y-2);c.arc(u.x,u.y-2,rng,u.aim-0.18,u.aim+0.18);c.closePath();c.fill();c.stroke()}
+  else if(w==='mgun'){const L=520;c.fillStyle='rgba(255,230,140,.12)';c.strokeStyle='rgba(26,6,3,.55)';c.lineWidth=1.5;c.beginPath();c.moveTo(u.x+Math.cos(u.aim)*20,u.y-2+Math.sin(u.aim)*20);
+    c.lineTo(u.x+Math.cos(u.aim-MG_SPREAD)*L,u.y-2+Math.sin(u.aim-MG_SPREAD)*L);c.lineTo(u.x+Math.cos(u.aim+MG_SPREAD)*L,u.y-2+Math.sin(u.aim+MG_SPREAD)*L);c.closePath();c.fill();c.stroke()}
+  else{const L=w==='shotgun'?SG_RANGE:240;c.strokeStyle='#1a0603';c.setLineDash([7,5]);c.lineWidth=3;c.beginPath();c.moveTo(u.x+Math.cos(u.aim)*20,u.y-2+Math.sin(u.aim)*20);c.lineTo(u.x+Math.cos(u.aim)*L,u.y-2+Math.sin(u.aim)*L);c.stroke();c.setLineDash([]);
+    if(w==='shotgun'){const ex=u.x+Math.cos(u.aim)*L,ey=u.y-2+Math.sin(u.aim)*L,nx=-Math.sin(u.aim)*8,ny=Math.cos(u.aim)*8;c.lineWidth=3;c.beginPath();c.moveTo(ex-nx,ey-ny);c.lineTo(ex+nx,ey+ny);c.stroke()}}
   cross(u.x+Math.cos(u.aim)*60,u.y-2+Math.sin(u.aim)*60,7);
   if(ball){for(let i=0;i<10;i++){const t=i/9;if(t>pw+0.001)break;const dd=20+t*34;c.fillStyle='hsl('+(55-t*55)+',100%,55%)';c.beginPath();c.arc(u.x+Math.cos(u.aim)*dd,u.y-2+Math.sin(u.aim)*dd,2+t*3,0,7);c.fill()}}
   const elev=Math.round(Math.atan2(-Math.sin(u.aim),Math.abs(Math.cos(u.aim)))*180/Math.PI);
@@ -690,6 +731,7 @@ function render(){drawBG();const sx=G.shake?R(-G.shake,G.shake):0,sy=G.shake?R(-
     for(const u of G.units)if(u.alive&&u!==G.cur)drawUnit(u,false);if(G.cur&&G.cur.alive)drawUnit(G.cur,true);
     if(G.cur&&G.cur.alive&&(humanTurn()||G.state==='cpu'))drawAim(G.cur)}
   for(const p of G.proj)drawProj(p);
+  if(G.jet)drawJet(G.jet);
   for(const e of G.embers){const a=e.life/e.max;ctx.fillStyle='rgba(255,'+Math.round(90+a*150)+',40,'+(0.4+a*0.5)+')';ctx.beginPath();ctx.arc(e.x,e.y,4+(1-a)*7,0,7);ctx.fill()}
   for(const p of G.parts){const a=p.life/p.max;
     if(p.k==='fire'){ctx.fillStyle='rgba(255,'+Math.round(140+a*100)+',60,'+a+')';ctx.beginPath();ctx.arc(p.x,p.y,p.r*(1.4-a*0.4),0,7);ctx.fill()}
@@ -727,7 +769,7 @@ function show(id,on){$('#'+id).classList.toggle('show',on)}
 function updateWbtn(){const w=G.weapon,d=WD[w],t=G.mode==='play'&&isCpu(G.team)?1:0;$('#wIcon').innerHTML=IC[w];$('#wName').textContent=d.n+(d.a<0||!G.ammo?'':' ×'+G.ammo[t][w])}
 function setWeapon(w){G.weapon=w;updateWbtn()}
 function openTray(){if(!humanTurn())return;const t=$('#tray');if(t.classList.contains('open')){closeTray();return}
-  t.innerHTML=ORDER.map(w=>{const d=WD[w],a=G.ammo[G.team][w],lock=d.round&&G.round<d.round,dis=lock||(d.a>=0&&a<=0)||(G.shotsLeft<2&&w!=='shotgun');
+  t.innerHTML=ORDER.map(w=>{const d=WD[w],a=G.ammo[G.team][w],lock=d.round&&G.round<d.round,dis=lock||(d.a>=0&&a<=0&&!(w==='shotgun'&&G.shotsLeft<2))||(G.shotsLeft<2&&w!=='shotgun');
     return'<button data-w="'+w+'"'+(dis?' disabled':'')+(w===G.weapon?' class="sel"':'')+'>'+IC[w]+'<span><b>'+d.n+'</b><small>'+(lock?'Unlocks in round '+d.round:d.d)+'</small></span><i>'+(d.a<0?'∞':'×'+a)+'</i></button>'}).join('');
   t.classList.add('open');$('#banner').classList.remove('show')}
 function closeTray(){$('#tray').classList.remove('open')}
@@ -819,7 +861,7 @@ function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;acc+=dt;
   while(acc>=1/60){update(1/60);acc-=1/60}
   camUpdate(dt);render();hud();syncPow();requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
-window.__cc={G,startGame,fire,cam,WD,ORDER,setWeapon,canUse,zoomAt,panBy,recentre};
+window.__cc={airburst,PD,G,startGame,fire,cam,WD,ORDER,setWeapon,canUse,zoomAt,panBy,recentre};
 }
 </script>
 </body>
