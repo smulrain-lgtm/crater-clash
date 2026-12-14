@@ -20,13 +20,13 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` droppe
 
 | # | Item | Status | Notes |
 |---|------|--------|-------|
-| 1.1 | Terrain shading: light-facing edge highlights, shade on edges facing away (overhangs), depth darkening below the surface | `[x]` | Live on Frostfang Peaks only. Preview on any map with `#shadeall`. Adds about 60–90 ms to map loading |
+| 1.1 | Terrain shading: light-facing edge highlights, shade on edges facing away (overhangs), depth darkening below the surface | `[x]` | Live on all 17 maps. Light direction is set per map (`lx`), and `#noshade` turns shading off for comparison. Adds about 60–90 ms to map loading |
 | 1.2 | Crater rims lit the same way as the original terrain | `[x]` | Only the area around each new crater is relit |
-| 1.3 | Soft drop shadow from the terrain onto the background | `[x]` | Silhouette canvas, one extra draw per frame; off on Graphics: Low |
+| 1.3 | Soft drop shadow from the terrain onto the background | `[x]` | Silhouette canvas, one extra draw per frame, cast away from the light; off on Graphics: Low |
 | 1.4 | Explosions: glowing fireball, lingering wind-blown smoke, debris coloured from the terrain that was hit, shockwave | `[x]` | All maps. Also fixed a long-standing bug that stopped the shockwave ring from ever drawing |
 | 1.5 | Critter animation: squash and stretch on landing, blinking, idle bob, walk cycle, white hit flash | `[x]` | All maps |
 | 1.6 | Cached critter and helmet drawings, drawn once and reused | `[x]` | Drawn at 4× resolution so they stay sharp when zoomed in |
-| 1.7 | Sign-off on the Frostfang Peaks prototype, then roll terrain shading out to all 17 maps | `[~]` | Waiting for your review. Rollout is a one-line change (`shadeOn`) |
+| 1.7 | Sign-off on the Frostfang Peaks prototype, then roll terrain shading out to all 17 maps | `[x]` | Approved after an on-device check that performance was fine. Rolled out on 2026-12-14 |
 
 ## Phase 2: atmosphere
 
@@ -49,3 +49,4 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` droppe
 
 - 2026-12-14: Roadmap created. Phase 1 prototype started.
 - 2026-12-14: Phase 1 prototype complete (1.1–1.6). Terrain shading is on for Frostfang Peaks only, pending sign-off. Explosions and critter animation apply to every map. Added the Graphics High/Low setting and the `#fps` readout. All mechanic tests and CPU-vs-CPU soak runs pass, with shading forced on every map.
+- 2026-12-14: Phase 1 complete. Terrain shading rolled out to all 17 maps, with the light direction set per map (Sunset Beach is lit from the left) and the drop shadow cast away from the light. Mechanic tests, perf checks and CPU-vs-CPU soak runs pass. Next up: Phase 2.

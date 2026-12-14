@@ -506,8 +506,9 @@ function colSky(d,x,y){const n=hs(x,y),m=mat[y*W+x];
    applied to every pixel (x100), so a crater can relight just its neighbourhood by the ratio new/old.
    scv is a dark silhouette of the terrain, drawn offset behind it as a soft drop shadow. */
 const SHD=new Uint8Array(W*H),scv=document.createElement('canvas');scv.width=W;scv.height=H;const sxc=scv.getContext('2d');let SHADE=false;
-const shadeOn=L=>L.id==='peaks'||/shadeall/.test(location.hash);
-const LX=0.5,LY=-0.87;
+const shadeOn=L=>!L.noShade&&!/noshade/.test(location.hash);
+/* Light direction (towards the sun). Most backdrops put the sun up and to the right; a level can set lx to flip it. */
+let LX=0.5,LY=-0.87;
 function edgeDist(x0,y0,w,h){const e=new Uint8Array(w*h);
   for(let y=0;y<h;y++){const r=(y0+y)*W+x0,o=y*w;for(let x=0;x<w;x++)e[o+x]=mask[r+x]?60:0}
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){const k=y*w+x;let v=e[k];if(!v)continue;
@@ -530,7 +531,7 @@ function terrainDirty(x0,y0,x1,y1){if(!SHADE)return;const ax=Math.max(0,Math.flo
 
 function paint(L){const img=tx.createImageData(W,H),d=img.data;
   for(let x=0;x<W;x++){let dep=0;for(let y=0;y<H;y++){const i=y*W+x;if(!mask[i]){dep=0;continue}dep++;const cc=L.col(dep,x,y),k=i*4;d[k]=cc[0];d[k+1]=cc[1];d[k+2]=cc[2];d[k+3]=255}}
-  SHADE=shadeOn(L);SHD.fill(100);
+  SHADE=shadeOn(L);SHD.fill(100);LX=L.lx||0.5;LY=-Math.sqrt(1-LX*LX);
   if(SHADE){const e=edgeDist(0,0,W,H);for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(!mask[i])continue;const f=clamp(Math.round(lightAt(e,W,H,x,y)*100),30,200);if(f===100)continue;SHD[i]=f;const k=i*4,r=f/100;d[k]=Math.min(255,d[k]*r);d[k+1]=Math.min(255,d[k+1]*r);d[k+2]=Math.min(255,d[k+2]*r)}}
   tx.putImageData(img,0,0);if(SHADE)silhouette(0,0,W,H)}
 /* Scrapyard metal (isMetal) only gives way within half the blast radius, so wrecks and the crane survive near misses.
@@ -550,7 +551,7 @@ function carve(x,y,r){r*=G.L.cr||1;if(G.L.res){const k=carveHard(x,y,r,r);tx.sav
 const LV=[
  {id:'peaks',name:'Frostfang Peaks',sub:'Snowy ridges above a freezing lake',g:600,drag:0,wind:140,vmul:1,helmet:'army',wlab:'Wind',lost:'Fell in the lake',gen:genPeaks,col:colPeaks,deathY:H-64,debris:'#7a6a5a',liq:{fill:'rgba(38,118,190,.88)',top:'rgba(220,240,255,.6)',lw:2,f:0.02,s:2,a:4},splash:['drop','#cfe8ff'],
   art:'<svg viewBox="0 0 120 60"><rect width="120" height="60" fill="#7cc4f4"/><circle cx="96" cy="14" r="7" fill="#fff6d0"/><path d="M0 50L22 22 34 34 52 10 72 38 86 24 120 50V60H0Z" fill="#7d7590"/><path d="M45 19L52 10 59 20 54 18 50 21ZM18 27L22 22 27 28Z" fill="#fff"/><path d="M0 44L18 40 40 46 60 41 84 47 120 42V60H0Z" fill="#5aa83c"/><rect y="53" width="120" height="7" fill="#2f7dc0"/></svg>'},
- {id:'beach',name:'Sunset Beach',sub:'Soft sand, a pier and a tide that rises and falls',g:600,drag:0,wind:120,vmul:1,helmet:'hat',wlab:'Wind',lost:'Washed out to sea',gen:genBeach,col:colBeach,deathY:H-110,debris:'#d9bf85',cr:1.25,
+ {id:'beach',lx:-0.5,name:'Sunset Beach',sub:'Soft sand, a pier and a tide that rises and falls',g:600,drag:0,wind:120,vmul:1,helmet:'hat',wlab:'Wind',lost:'Washed out to sea',gen:genBeach,col:colBeach,deathY:H-110,debris:'#d9bf85',cr:1.25,
   tide:{lo:H-110,hi:H-205,period:8},liq:{fill:'rgba(28,150,190,.86)',top:'rgba(255,255,255,.85)',lw:3,f:0.025,s:1.6,a:5},splash:['drop','#c9f1ff'],
   art:'<svg viewBox="0 0 120 60"><rect width="120" height="60" fill="#8fd3f4"/><circle cx="22" cy="14" r="7" fill="#fff4c4"/><rect y="40" width="120" height="20" fill="#2aa4c8"/><path d="M0 34Q20 26 38 34T64 40L82 60H0Z" fill="#f0d79a"/><rect x="70" y="36" width="44" height="3" fill="#8a5a34"/><rect x="74" y="39" width="2" height="21" fill="#6a4426"/><rect x="92" y="39" width="2" height="21" fill="#6a4426"/><rect x="110" y="39" width="2" height="21" fill="#6a4426"/><path d="M84 46h20" stroke="#fff" stroke-width="1.5" opacity=".7"/></svg>'},
  {id:'jungle',name:'Jungle Temple',sub:'Soft jungle earth around unbreakable temple stone',g:600,drag:0,wind:80,vmul:1,helmet:'explorer',wlab:'Wind',lost:'Swept down the river',gen:genJungle,col:colJungle,deathY:H-50,debris:'#5a4a30',
@@ -1232,7 +1233,7 @@ function render(){drawBG();const sx=G.shake?R(-G.shake,G.shake):0,sy=G.shake?R(-
   ctx.setTransform(dpr*cam.s,0,0,dpr*cam.s,dpr*(vw/2-cam.x*cam.s+sx),dpr*(vh/2-cam.y*cam.s+sy));
   const x0=cam.x-vw/2/cam.s,y0=cam.y-vh/2/cam.s,ax=Math.max(0,Math.floor(x0)),ay=Math.max(0,Math.floor(y0)),bx=Math.min(W,Math.ceil(x0+vw/cam.s)+1),by=Math.min(H,Math.ceil(y0+vh/cam.s)+1);
   if(G.L.liqBehind)drawLiq();
-  if(SHADE&&hiFx()&&bx>ax&&by>ay){ctx.globalAlpha=0.2;ctx.drawImage(scv,ax,ay,bx-ax,by-ay,ax+12,ay+15,bx-ax,by-ay);ctx.globalAlpha=1}
+  if(SHADE&&hiFx()&&bx>ax&&by>ay){ctx.globalAlpha=0.2;ctx.drawImage(scv,ax,ay,bx-ax,by-ay,ax-LX*24,ay+15,bx-ax,by-ay);ctx.globalAlpha=1}
   if(bx>ax&&by>ay)ctx.drawImage(tcv,ax,ay,bx-ax,by-ay,ax,ay,bx-ax,by-ay);
   if(G.L.fog&&G.mode==='play')drawFog();
   if(G.mode==='play')for(const z of G.fallout){const g=ctx.createRadialGradient(z.x,z.y,0,z.x,z.y,z.r);g.addColorStop(0,'rgba(150,255,60,.20)');g.addColorStop(0.8,'rgba(150,255,60,.10)');g.addColorStop(1,'rgba(150,255,60,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(z.x,z.y,z.r,0,7);ctx.fill();
