@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Crater Clash</title>
-<meta name="claude:search" content="Crater Clash is a turn-based artillery game for phones: your squad of helmeted critters battles a computer squad across destructible terrain. Drag to set the angle, slide the power bar, and pick from 15 weapons with limited ammo, from bazooka and shotgun to laser, cluster bomb, TNT, flamethrower, bunker buster, airstrike, MOAB, a thermonuclear warhead and teleport, then grab parachute supply crates. Ten battlegrounds: snowy mountains, an undersea reef, a low-gravity space station, a volcano, a tidal beach, Mars, a scrapyard, a jungle temple, an ice planet and a theme park. A classic artillery or tank-style shooter.">
+<meta name="claude:search" content="Crater Clash is a turn-based artillery game for phones: your squad of helmeted critters battles a computer squad across destructible terrain. Drag to set the angle, slide the power bar, and pick from 15 weapons with limited ammo, from bazooka and shotgun to laser, cluster bomb, TNT, flamethrower, bunker buster, airstrike, MOAB, a thermonuclear warhead and teleport, then grab parachute supply crates. Twelve battlegrounds, unlocked one by one: snowy mountains, an undersea reef, a low-gravity space station, a volcano, a tidal beach, Mars, a scrapyard, a jungle temple, an ice planet, a theme park, a sewer and Hell. A classic artillery or tank-style shooter.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -86,6 +86,10 @@ h1 span{display:block;color:#fff;text-shadow:0 4px 0 #1f4fa8,0 8px 18px rgba(0,0
 .card svg{display:block;width:100%;height:auto;aspect-ratio:2/1}
 .card b{display:block;font-size:14px;margin:8px 10px 0;line-height:1.15}
 .card small{display:block;font-size:12px;margin:2px 10px 0;opacity:.75;line-height:1.25}
+.card.lock svg{filter:grayscale(.9) brightness(.55)}.card.lock b,.card.lock small{opacity:.6}
+.card em.lk{background:#2a2f3a;color:#fff;display:flex;align-items:center;gap:4px}.card em.lk svg{width:11px;height:11px;fill:none;stroke:#fff;stroke-width:2.6;aspect-ratio:auto;display:inline}
+.card.nope{animation:nope .35s}@keyframes nope{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.prog{margin:6px 0 0;font-size:12px;font-weight:800;opacity:.7}
 .card.sel{border-color:var(--acc);box-shadow:0 0 0 3px rgba(255,210,63,.25)}
 .card em{position:absolute;top:6px;right:6px;font-style:normal;font-size:11px;font-weight:900;background:#2fbf71;color:#04210f;border-radius:20px;padding:2px 8px}
 .opts{display:flex;flex-wrap:wrap;gap:10px 20px;margin-top:14px;align-items:center}
@@ -149,6 +153,7 @@ h1 span{display:block;color:#fff;text-shadow:0 4px 0 #1f4fa8,0 8px 18px rgba(0,0
     </div>
     <div>
       <div class="cards" id="cards"></div>
+      <p class="prog" id="prog"></p>
       <div class="opts">
         <div class="opt">Squad<div class="seg" id="segSize"><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
         <div class="opt">CPU<div class="seg" id="segSkill"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button></div></div>
@@ -353,6 +358,39 @@ function colPark(d,x,y){const n=hs(x,y),m=mat[y*W+x];
   if(hs(x>>1,y>>1)>0.975){const cc=[[255,80,120],[80,180,255],[255,220,60],[150,90,255]][(hs(x,y+7)*4)|0];return cc}
   const cc=CANDY[(((y+hs(x>>4,y>>4)*10)>>4)%3+3)%3];return[cc[0]-n*14,cc[1]-n*14,cc[2]-n*14]}
 
+/* ---------- Sewer: a fully enclosed brick tunnel (mat 16) with pipes (17) and sludge channels.
+   The roof stops high lobs and anything from the sky; sludge poisons instead of drowning. ---------- */
+function genSewer(){rect(0,0,W,H,16);const a=noise1(6),b=noise1(16),c=noise1(48),chs=[];
+  for(let i=0;i<3;i++)chs.push({x:R(260,W-260),w:R(70,110)});
+  for(let x=40;x<W-40;x++){const t=x/W;const ceil=200+a(t)*80+c(t)*10;let fl=690-b(t)*150-c(t)*12;
+    for(const ch of chs){const dx=Math.abs(x-ch.x)/ch.w;if(dx<1){const k=1-dx*dx;fl=fl*(1-k)+840*k}}
+    for(let y=Math.floor(ceil);y<fl;y++)mask[y*W+x]=0}
+  for(let i=0;i<4;i++){const x=R(200,W-200);let y=0;while(y<H&&solid(x,y))y++;circ(x,y,R(40,70),0)}
+  for(let i=0;i<3;i++){const x=R(250,W-450),w=R(160,260);let y0=0;while(y0<H&&solid(x+w/2,y0))y0++;let y1=y0;while(y1<H&&!solid(x+w/2,y1))y1++;if(y1-y0<200)continue;rect(x,R(y0+90,y1-90),w,16,17)}
+  for(let i=0;i<4;i++){const x=R(150,W-150);let y=0;while(y<H&&solid(x,y))y++;rect(x-9,y-20,18,R(60,120),17)}}
+function colSewer(d,x,y){const n=hs(x,y),m=mat[y*W+x];
+  if(m===17){const band=y%16<4;if((x%40)<3)return[44,56,48];return band?[132+n*16,160+n*14,140+n*12]:[82+n*14,108+n*12,92+n*12]}
+  if(d<4&&!solid(x,y-d-1)&&y>150)return[74+n*24,116+n*24,38+n*12];
+  const row=(y/12)|0,bx=(x+(row&1)*12)%24;if(bx<2||y%12<2)return[46,38,32];const v=hs((x+(row&1)*12)/24|0,row);return[104+v*34+n*10,52+v*16+n*8,40+v*12+n*8]}
+
+/* ---------- Hell: jagged basalt with lava veins, obsidian spires (mat 18) and a bone bridge (19) over a fire pit.
+   Fire geysers (G.geysers) erupt on a countdown; burning lasts longer here. ---------- */
+function genHell(){const a=noise1(6),b=noise1(20),c=noise1(60),chx=R(W*0.35,W*0.65),cw=R(90,120);
+  for(let x=0;x<W;x++){const t=x/W;let h=H*0.7-(a(t)*210+Math.abs(b(t)-0.5)*240+c(t)*30);const e=Math.min(x,W-1-x);if(e<150)h+=(150-e)*(150-e)/24;
+    if(Math.abs(x-chx)<cw)continue;fillCol(x,h,H)}
+  {const sL=surfaceAt(Math.floor(chx-cw-12)),sR=surfaceAt(Math.floor(chx+cw+12));if(sL>0&&sR>0){const x0=chx-cw-24,x1=chx+cw+24;thick(x0,sL+3,x1,sR+3,10,19);
+    for(let x=x0+10;x<x1-6;x+=18){const y=sL+3+(sR-sL)*(x-x0)/(x1-x0);rect(x-3,y+4,6,12,19);circ(x,y+17,4,1,19)}}}
+  for(let i=0;i<7;i++){const x=R(220,W-220);if(Math.abs(x-chx)<cw+40)continue;const g=surfaceAt(Math.floor(x));if(g<0||g>H-140)continue;const hgt=R(100,220),w=R(14,24),lean=R(-0.18,0.18);
+    for(let y=0;y<hgt;y++){const hw=w*Math.pow(1-y/hgt,1.3);rect(x+lean*y-hw,g+10-y,hw*2+1,1,18)}}
+  for(let i=0;i<4;i++)circ(R(220,W-220),R(H*0.74,H*0.9),R(24,46),0)}
+function colHell(d,x,y){const n=hs(x,y),m=mat[y*W+x];
+  if(m===18){const f=((x*2+y)>>3)&1;return f?[56+n*16,38+n*12,72+n*16]:[26+n*10,18+n*8,34+n*12]}
+  if(m===19){if(x%18<3)return[178+n*14,164+n*12,138+n*10];return[228+n*20,216+n*18,186+n*16]}
+  if(d<4)return[96+n*22,48+n*12,40+n*10];
+  if(d<10)return[62+n*10,30+n*8,28+n*8];
+  if(d>12&&hs(x>>3,y>>1)>0.988)return[255,110+n*90,30];
+  const s=((y+hs(x>>3,y>>3)*12)>>4)&1;return s?[48+n*14,24+n*8,26+n*8]:[38+n*12,18+n*6,22+n*8]}
+
 function paint(L){const img=tx.createImageData(W,H),d=img.data;
   for(let x=0;x<W;x++){let dep=0;for(let y=0;y<H;y++){const i=y*W+x;if(!mask[i]){dep=0;continue}dep++;const cc=L.col(dep,x,y),k=i*4;d[k]=cc[0];d[k+1]=cc[1];d[k+2]=cc[2];d[k+3]=255}}
   tx.putImageData(img,0,0)}
@@ -395,7 +433,13 @@ const LV=[
   art:'<svg viewBox="0 0 120 60"><rect width="120" height="60" fill="#232a63"/><path d="M0 18Q30 8 60 16T120 12" stroke="#7dffc0" stroke-width="5" fill="none" opacity=".35"/><circle cx="96" cy="14" r="8" fill="#dfe8ff"/><circle cx="80" cy="8" r="3" fill="#bfc9ff"/><path d="M0 46L24 34 40 40 60 28 84 38 120 30V60H0Z" fill="#eef5ff"/><path d="M60 28l4-18 4 16zM28 34l3-12 3 11z" fill="#8ae8ff"/><path d="M40 40L60 28 70 33 50 44Z" fill="#9fd8f5"/><rect y="54" width="120" height="6" fill="#a8d4ee"/></svg>'},
  {name:'Theme Park',sub:'Bouncy castles launch you, plus a Ferris wheel and a coaster',g:600,drag:0,wind:100,vmul:1,helmet:'party',wlab:'Wind',lost:'Splashed into the log flume',gen:genPark,col:colPark,deathY:H-50,debris:'#f7a6c8',bouncy:12,
   liq:{fill:'rgba(40,200,220,.88)',top:'rgba(255,255,255,.9)',lw:3,f:0.03,s:2.2,a:4},splash:['drop','#c9f6ff'],
-  art:'<svg viewBox="0 0 120 60"><rect width="120" height="60" fill="#7cc8f4"/><circle cx="82" cy="24" r="17" fill="none" stroke="#f4f0ff" stroke-width="2.5"/><path d="M82 24l-10 24M82 24l10 24M65 24h34M82 7v34" stroke="#f4f0ff" stroke-width="1.5"/><path d="M0 44Q20 30 40 40T80 36" stroke="#d93a4a" stroke-width="2.5" fill="none"/><rect x="12" y="40" width="24" height="10" fill="#ec404c"/><rect x="12" y="34" width="5" height="6" fill="#facc3a"/><rect x="31" y="34" width="5" height="6" fill="#3e84ec"/><path d="M0 50h120v10H0z" fill="#58c860"/><circle cx="50" cy="12" r="4" fill="#ff5fa2"/><circle cx="58" cy="16" r="3.5" fill="#ffd23f"/></svg>'}
+  art:'<svg viewBox="0 0 120 60"><rect width="120" height="60" fill="#7cc8f4"/><circle cx="82" cy="24" r="17" fill="none" stroke="#f4f0ff" stroke-width="2.5"/><path d="M82 24l-10 24M82 24l10 24M65 24h34M82 7v34" stroke="#f4f0ff" stroke-width="1.5"/><path d="M0 44Q20 30 40 40T80 36" stroke="#d93a4a" stroke-width="2.5" fill="none"/><rect x="12" y="40" width="24" height="10" fill="#ec404c"/><rect x="12" y="34" width="5" height="6" fill="#facc3a"/><rect x="31" y="34" width="5" height="6" fill="#3e84ec"/><path d="M0 50h120v10H0z" fill="#58c860"/><circle cx="50" cy="12" r="4" fill="#ff5fa2"/><circle cx="58" cy="16" r="3.5" fill="#ffd23f"/></svg>'},
+ {name:'Sewer',sub:'A roof overhead, no wind, and toxic sludge that poisons',g:600,drag:0,wind:0,vmul:1,helmet:'gasmask',wlab:'Wind',lost:'Lost in the sewer',gen:genSewer,col:colSewer,deathY:H+40,debris:'#6a4a3a',
+  roof:1,toxic:12,liqY:760,liqBehind:1,liq:{fill:'rgba(96,150,36,.92)',top:'rgba(196,255,90,.75)',lw:3,f:0.02,s:1,a:3},splash:['drop','#a8e060'],
+  art:'<svg viewBox="0 0 120 60"><rect width="120" height="60" fill="#6e3a2c"/><path d="M0 14Q30 22 60 16T120 18V46Q90 40 60 44T0 42Z" fill="#1c1612"/><g stroke="#4a2c22" stroke-width="1"><path d="M0 6h120M0 52h120M20 0v6M60 0v6M100 0v6M40 52v8M80 52v8"/></g><rect x="20" y="28" width="34" height="5" fill="#6f8a78"/><rect x="88" y="16" width="6" height="14" fill="#6f8a78"/><path d="M0 44Q30 40 60 44T120 46V50H0Z" fill="#7cb82e"/><circle cx="44" cy="44" r="1.5" fill="#c8ff6a"/><circle cx="80" cy="45" r="1.2" fill="#c8ff6a"/></svg>'},
+ {name:'Hell',sub:'Fire geysers erupt on a countdown and burns last longer',g:600,drag:0,wind:120,vmul:1,helmet:'horns',wlab:'Wind',lost:'Fell into the fire pit',gen:genHell,col:colHell,deathY:H-75,debris:'#3a1a18',
+  burnT:5,geysers:3,liq:{fill:'rgba(255,70,20,.96)',top:'rgba(255,204,85,.9)',lw:3,f:0.018,s:1.6,a:6},splash:['spark','#ff9a3a'],
+  art:'<svg viewBox="0 0 120 60"><rect width="120" height="60" fill="#5a0c08"/><path d="M0 46L14 30 22 40 34 18 44 38 50 34V60H0ZM70 34L80 40 92 14 98 36 110 28 120 40V60H70Z" fill="#1e1014"/><path d="M50 38Q60 34 70 38" stroke="#efe2c0" stroke-width="2.5" fill="none"/><rect y="52" width="120" height="8" fill="#ff5a1a"/><path d="M26 40q2-14 0-22q-3 8 0 22" fill="#ffb03a"/><path d="M100 4v14M104 4v10" stroke="#2a1a1a" stroke-width="1.5" stroke-dasharray="2 1"/></svg>'}
 ];
 const SKILL={easy:{a:7,p:0.12},normal:{a:2.6,p:0.05},hard:{a:0.8,p:0.018}};
 /* Projectile physics. r = blast radius, dmg = centre damage, wind = how much wind moves it. */
@@ -459,12 +503,12 @@ function tone(f0,f1,dur,vol,type){const a=audio();if(!a)return;const t=a.current
 const sfx={boom:b=>noiseHit(b?1100:2200,50,b?1.1:0.35,b?0.9:0.4),shot:()=>noiseHit(4000,300,0.12,0.35),launch:()=>tone(180,520,0.25,0.06,'sawtooth'),bounce:()=>tone(300,180,0.07,0.08),blip:()=>tone(660,880,0.08,0.05),splash:()=>noiseHit(1500,200,0.6,0.35)};
 
 /* ---------- game state ---------- */
-let G={barrels:[],tideT:0,storm:false,mode:'menu',lvl:prefs.lvl,units:[],proj:[],parts:[],texts:[],tracers:[],beams:[],graves:[],crates:[],embers:[],fallout:[],flash:0,shake:0,bub:[],stars:[]};
+let G={geysers:[],barrels:[],tideT:0,storm:false,mode:'menu',lvl:prefs.lvl,units:[],proj:[],parts:[],texts:[],tracers:[],beams:[],graves:[],crates:[],embers:[],fallout:[],flash:0,shake:0,bub:[],stars:[]};
 const cam={x:W/2,y:H/2,s:0.5};
-let bgL=[],T=0;
+let bgL=[],T=0,BRICK=null;
 
 function ridge(base,amp,oct,col,p){const f=noise1(oct),g2=noise1(oct*3),path=new Path2D();path.moveTo(-1600,H+3000);for(let x=-1600;x<=W+1600;x+=20){const t=(x+1600)/(W+3200);path.lineTo(x,base-f(t)*amp-g2(t)*amp*0.3)}path.lineTo(W+1600,H+3000);path.closePath();return{p,col,path}}
-function buildLevel(i){mask.fill(0);mat.fill(0);const L=LV[i];G.lvl=i;G.L=L;if(L.tide)L.deathY=L.tide.lo;G.tideT=L.deathY;G.storm=false;G.barrels=[];L.gen();paint(L);
+function buildLevel(i){mask.fill(0);mat.fill(0);const L=LV[i];G.lvl=i;G.L=L;if(L.tide)L.deathY=L.tide.lo;G.tideT=L.deathY;G.storm=false;G.barrels=[];G.geysers=[];L.gen();paint(L);
   if(i===0)bgL=[ridge(H*0.5,360,6,'#b6cfe6',0.3),ridge(H*0.62,300,9,'#8eaecb',0.55)];
   else if(i===1)bgL=[ridge(H*0.55,260,7,'#0f4f74',0.3),ridge(H*0.66,210,11,'#0b3d5c',0.55)];
   else if(i===3)bgL=[ridge(H*0.55,300,6,'#3a1a1c',0.3),ridge(H*0.68,240,10,'#2a1214',0.55)];
@@ -473,21 +517,25 @@ function buildLevel(i){mask.fill(0);mat.fill(0);const L=LV[i];G.lvl=i;G.L=L;if(L
   else if(i===6)bgL=[ridge(H*0.58,220,9,'#6e6a66',0.3),ridge(H*0.68,170,16,'#57524d',0.55)];
   else if(i===7)bgL=[ridge(H*0.5,170,34,'#3f7d4a',0.3),ridge(H*0.62,150,44,'#285a32',0.55)];
   else if(i===8)bgL=[ridge(H*0.55,280,7,'#8fa7d6',0.3),ridge(H*0.66,200,12,'#6e86bc',0.55)];
+  else if(i===11)bgL=[ridge(H*0.52,300,26,'#3a0a0c',0.3),ridge(H*0.66,220,34,'#240607',0.55)];
   else if(i===9)bgL=[ridge(H*0.62,90,14,'#f2a9cc',0.3),ridge(H*0.7,70,22,'#c793dc',0.55)];
   else bgL=[];
   G.bub=[];for(let k=0;k<40;k++)G.bub.push({x:Math.random(),y:Math.random(),r:R(1,3.5),s:R(12,40)});
   G.stars=[];for(let k=0;k<160;k++)G.stars.push({x:Math.random(),y:Math.random(),d:R(0.2,1),r:Math.random()<0.1?2:1,a:R(0.3,1)})}
 
 function surfaceAt(x){for(let y=0;y<H;y++)if(solid(x,y))return y;return -1}
+/* Ground a critter can stand on: under a roof (Sewer) that is the first floor below the first open air, not the roof's top. */
+function groundAt(x){if(!G.L||!G.L.roof)return surfaceAt(x);let y=0;while(y<H&&solid(x,y))y++;while(y<H&&!solid(x,y))y++;return y<H?y:-1}
 function spawn(n){const out=[];let tries=0,gap=150;
-  while(out.length<n&&tries<6000){tries++;if(tries%1500===0)gap*=0.7;const x=R(170,W-170),y=surfaceAt(x);
-    if(y<50||y>(G.L.tide?G.L.tide.hi:G.L.deathY)-50)continue;if(solid(x,y-30)||solid(x,y-15))continue;if(out.some(p=>Math.abs(p.x-x)<gap))continue;out.push({x,y:y-UR-1})}
+  while(out.length<n&&tries<6000){tries++;if(tries%1500===0)gap*=0.7;const x=R(170,W-170),y=groundAt(x);
+    if((G.L.liqY&&y>G.L.liqY-8)||y<50||y>(G.L.tide?G.L.tide.hi:G.L.deathY)-50)continue;if(solid(x,y-30)||solid(x,y-15))continue;if(out.some(p=>Math.abs(p.x-x)<gap))continue;out.push({x,y:y-UR-1})}
   return out}
 
 function startGame(i){buildLevel(i);prefs.lvl=i;store.set('lvl',i);
   const n=prefs.size,spots=spawn(n*2).sort(()=>Math.random()-0.5);
   G.units=spots.map((s,k)=>{const team=k%2;return{x:s.x,y:s.y,vx:0,vy:0,hp:100,team,name:NAMES[team][Math.floor(k/2)],alive:true,ground:false,aim:s.x<W/2?-Math.PI/4:-Math.PI*3/4,power:0.6,burn:0}});
   G.barrels=[];for(let k=0;k<(G.L.barrels||0)*4&&G.barrels.length<(G.L.barrels||0);k++){const x=R(180,W-180),y=surfaceAt(Math.floor(x));if(y<60||y>G.L.deathY-40||G.units.some(u=>Math.abs(u.x-x)<70)||G.barrels.some(b=>Math.abs(b.x-x)<90))continue;G.barrels.push({x,y:y-11,vy:0,ground:true,boom:false})}
+  for(let k=0;k<60&&G.geysers.length<(G.L.geysers||0);k++){const x=R(220,W-220),y=surfaceAt(Math.floor(x));if(y<60||y>G.L.deathY-60||G.units.some(u=>Math.abs(u.x-x)<45)||G.geysers.some(g=>Math.abs(g.x-x)<260))continue;G.geysers.push({x,y,cd:2+Math.floor(Math.random()*3),t:0,hits:null})}
   G.total=[0,1].map(t=>G.units.filter(u=>u.team===t).length*100);
   const am={};for(const w of ORDER)am[w]=WD[w].a;
   Object.assign(G,{mode:'play',proj:[],parts:[],texts:[],tracers:[],beams:[],graves:[],crates:[],embers:[],fallout:[],flame:null,jet:null,flash:0,ammo:[Object.assign({},am),Object.assign({},am)],team:1,ptr:[-1,-1],cur:null,state:'resolve',stT:0,weapon:'bazooka',hw:'bazooka',burst:null,shotsLeft:2,returnToAim:false,overview:false,timer:45,turns:0,round:0,hold:0,walkAcc:0,shake:0,paused:false,ai:null,first:true,zoom:1,pan:{x:0,y:0},pinching:false,tgt:null,statusDone:false,retreatT:0,cw:null});
@@ -607,7 +655,7 @@ function tpBurst(x,y){for(let i=0;i<24;i++){const a=R(0,7),s=R(60,200);G.parts.p
 /* ---------- crates and status effects ---------- */
 function rollCrate(){const r=Math.random(),pick=a=>a[Math.floor(Math.random()*a.length)];
   if(r<0.6)return[pick(['laser','howitzer','cluster','tnt','flame']),2];if(r<0.9)return[pick(['buster','airstrike','warthog','teleport']),1];if(r<0.98)return['moab',1];return['nuke',1]}
-function dropCrate(){G.crates.push({x:R(150,W-150),y:-60,vy:0,ground:false,boom:false,item:rollCrate()})}
+function dropCrate(){const x=R(150,W-150);let y=-60;if(G.L.roof){y=0;while(y<H&&solid(x,y))y++;y+=14}G.crates.push({x,y,vy:0,ground:false,boom:false,item:rollCrate()})}
 function stepCrates(dt){const ch=G.L.chute||80;
   for(let i=G.crates.length-1;i>=0;i--){const c=G.crates[i];
     if(c.boom){G.crates.splice(i,1);explode(c.x,c.y,30,30);continue}
@@ -630,8 +678,19 @@ function drawBarrel(b){const c=ctx;c.fillStyle='#b8322a';c.fillRect(b.x-8,b.y-11
 function applyStatus(team){let any=false;
   for(const u of G.units){if(!u.alive||u.team!==team)continue;
     if(u.burn>0){u.burn--;damage(u,5);any=true}
+    if(G.L.toxic&&u.y>G.L.liqY-UR*0.6){damage(u,G.L.toxic);floatText(u.x,u.y-44,'Toxic','#b6ff6a');any=true}
     for(const z of G.fallout)if(Math.hypot(u.x-z.x,u.y-z.y)<z.r){damage(u,10);any=true}}
-  for(const z of G.fallout)z.left--;G.fallout=G.fallout.filter(z=>z.left>0);return any}
+  for(const z of G.fallout)z.left--;G.fallout=G.fallout.filter(z=>z.left>0);
+  for(const g of G.geysers){g.cd--;if(g.cd<=0){const y=surfaceAt(Math.floor(g.x));if(y>0)g.y=y;g.t=1.6;g.hits=new Set();g.cd=2+Math.floor(Math.random()*3);noiseHit(300,1400,1.4,0.5);any=true}}
+  return any}
+/* Hell fire geysers: a 1.6 s column of fire about 260 px tall; anyone caught is thrown upward, scorched and set burning. */
+function stepGeysers(dt){for(const g of G.geysers){if(g.t<=0)continue;g.t-=dt;
+    for(let k=0;k<4;k++)G.parts.push({k:'fire',x:g.x+R(-14,14),y:g.y-R(0,20),vx:R(-30,30),vy:R(-620,-420),life:R(0.35,0.55),max:0.55,r:R(7,13)});
+    for(const u of G.units)if(u.alive&&!g.hits.has(u)&&Math.abs(u.x-g.x)<24&&u.y<g.y+6&&u.y>g.y-260){g.hits.add(u);damage(u,20);u.burn=Math.max(u.burn,G.L.burnT||3);u.vy=-520*G.kb;u.vx+=(u.x<g.x?-1:1)*70;u.ground=false;u.sv=0;floatText(u.x,u.y-44,'Scorched','#ffb347')}}}
+function drawGeyser(g){const c=ctx,pulse=0.5+0.5*Math.sin(T*4+g.x);c.fillStyle='#2a1210';c.beginPath();c.ellipse(g.x,g.y+2,18,7,0,0,7);c.fill();
+  c.fillStyle='rgba(255,'+Math.round(90+pulse*80)+',30,'+(g.cd===1?0.9:0.55)+')';c.beginPath();c.ellipse(g.x,g.y,9,3.5,0,0,7);c.fill();
+  if(g.t>0){const gr=c.createLinearGradient(0,g.y,0,g.y-260);gr.addColorStop(0,'rgba(255,220,90,.85)');gr.addColorStop(1,'rgba(255,80,20,0)');c.fillStyle=gr;c.fillRect(g.x-16,g.y-260,32,260)}
+  else label(g.cd===1?'Erupts next turn':'Geyser '+g.cd,g.x,g.y-16,g.cd===1?'#ff5a3c':'#ffb03a',10)}
 
 /* ---------- turns ---------- */
 const isCpu=t=>t===1||!!G.autoAll;
@@ -639,6 +698,7 @@ const humanTurn=()=>G.mode==='play'&&G.state==='aim'&&!isCpu(G.team)&&G.cur&&G.c
 const canMove=()=>G.mode==='play'&&!isCpu(G.team)&&G.cur&&G.cur.alive&&(G.state==='aim'||G.state==='retreat');
 function canUse(t,w){const d=WD[w];if(d.round&&G.round<d.round)return false;return d.a<0||G.ammo[t][w]>0}
 function tpOk(x,y){if(x<30||x>W-30||y<-150||y>G.L.deathY-40)return false;
+  if(G.L.roof){let c=false;for(let yy=y-UR;yy>=0;yy-=3)if(solid(x,yy)){c=true;break}if(!c)return false}
   for(const o of[[0,0],[0,-UR],[0,UR],[-UR,0],[UR,0]])if(solid(x+o[0],y+o[1]))return false;
   for(let yy=y;yy<G.L.deathY;yy+=3)if(solid(x,yy))return true;return false}
 function fire(){const u=G.cur;if(!u||!u.alive)return;if(!(humanTurn()||G.state==='cpu'))return;
@@ -664,7 +724,7 @@ function fire(){const u=G.cur;if(!u||!u.alive)return;if(!(humanTurn()||G.state==
   else if(w==='moab'){G.proj.push({type:'moab',x:G.tgt.x,y:-160,vx:0,vy:40,t:0,owner:null});tone(300,110,1.4,0.1,'sawtooth')}
   else if(w==='teleport'){u.sv=0;tpBurst(u.x,u.y);u.x=G.tgt.x;u.y=G.tgt.y;u.vx=0;u.vy=0;u.ground=false;tpBurst(u.x,u.y);tone(400,1600,0.4,0.08,'sine')}
   updateWbtn()}
-function stable(){if(G.units.some(u=>u.alive&&Math.abs(u.sv||0)>8)||G.barrels.some(b=>b.boom||!b.ground)||Math.abs(G.L.deathY-G.tideT)>1||G.proj.length||G.jet||G.burst||G.flame||G.embers.length)return false;for(const u of G.units)if(u.alive&&!u.ground)return false;return true}
+function stable(){if(G.geysers.some(g=>g.t>0)||G.units.some(u=>u.alive&&Math.abs(u.sv||0)>8)||G.barrels.some(b=>b.boom||!b.ground)||Math.abs(G.L.deathY-G.tideT)>1||G.proj.length||G.jet||G.burst||G.flame||G.embers.length)return false;for(const u of G.units)if(u.alive&&!u.ground)return false;return true}
 function nextTurn(){G.team=1-G.team;const list=G.units.filter(u=>u.team===G.team);let i=G.ptr[G.team];
   for(let k=0;k<list.length;k++){i=(i+1)%list.length;if(list[i].alive)break}
   G.ptr[G.team]=i;G.cur=list[i];G.wind=G.L.wind?Math.round(R(-1,1)*G.L.wind):0;G.timer=45;G.shotsLeft=2;G.returnToAim=false;G.walkAcc=0;G.turns++;G.round=Math.ceil(G.turns/2);
@@ -701,7 +761,7 @@ function laserScore(u,ang){const dx=Math.cos(ang),dy=Math.sin(ang);let s=0;
   for(const v of G.units){if(!v.alive||v===u)continue;const px=v.x-u.x,py=v.y-u.y+2,t=px*dx+py*dy;if(t<0)continue;if(Math.abs(px*dy-py*dx)<UR-2){let dm=Math.min(v.hp,35);if(v.hp<=35)dm+=30;s+=v.team===u.team?-dm*1.5:dm}}return s}
 function clearLine(u,v){const d=Math.hypot(v.x-u.x,v.y-u.y),dx=(v.x-u.x)/d,dy=(v.y-u.y)/d;for(let s=16;s<d-UR;s+=4)if(solid(u.x+dx*s,u.y-2+dy*s))return false;
   for(const o of G.units){if(o===u||o===v||!o.alive)continue;const t=(o.x-u.x)*dx+(o.y-u.y)*dy;if(t>0&&t<d&&Math.abs((o.x-u.x)*dy-(o.y-u.y)*dx)<UR+2)return false}return true}
-function tpSpot(u,foes){for(let k=0;k<300;k++){const f=foes[Math.floor(Math.random()*foes.length)],x=clamp(f.x+R(-450,450),60,W-60),y=surfaceAt(x);
+function tpSpot(u,foes){for(let k=0;k<300;k++){const f=foes[Math.floor(Math.random()*foes.length)],x=clamp(f.x+R(-450,450),60,W-60),y=groundAt(x);
     if(y<60||y>G.L.deathY-60)continue;const sy=y-UR-3;if(!tpOk(x,sy)||solid(x,sy-24))continue;if(foes.some(v=>Math.hypot(v.x-x,v.y-sy)<150))continue;return{x,y:sy}}return null}
 function cpuStart(){const u=G.cur;if(!u||!u.alive){G.state='resolve';G.stT=0;return}
   let best=null,bd=230;for(const c of G.crates){if(!c.ground)continue;const dx=Math.abs(c.x-u.x);if(dx<bd&&Math.abs(c.y-u.y)<70){bd=dx;best=c}}
@@ -770,7 +830,7 @@ function update(dt){T+=dt;
     if((j.x-(j.tx+j.dir*1500))*j.dir>0)G.jet=null}
   if(G.flame){const f=G.flame;f.t-=dt;f.e-=dt;
     while(f.e<=0&&f.t>0&&f.u.alive){f.e+=0.03;const a=f.u.aim+R(-0.18,0.18),sp=R(380,460)*(G.L.under?0.5:1);G.embers.push({x:f.u.x+Math.cos(f.u.aim)*16,y:f.u.y-2+Math.sin(f.u.aim)*16,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.23,max:0.23})}
-    if((f.t<=0||!f.u.alive)&&!G.embers.length){f.hits.forEach((acc,v)=>{if(v.alive){damage(v,Math.min(60,Math.round(acc)));v.burn=3;floatText(v.x,v.y-44,'On fire','#ffb347')}});G.flame=null}}
+    if((f.t<=0||!f.u.alive)&&!G.embers.length){f.hits.forEach((acc,v)=>{if(v.alive){damage(v,Math.min(60,Math.round(acc)));v.burn=G.L.burnT||3;floatText(v.x,v.y-44,'On fire','#ffb347')}});G.flame=null}}
   for(let i=G.embers.length-1;i>=0;i--){const e=G.embers[i];e.life-=dt;let dead=e.life<=0;
     for(let s=0;s<3&&!dead;s++){e.x+=e.vx*dt/3;e.y+=e.vy*dt/3-8*dt;
       for(const v of G.units)if(v.alive&&G.flame&&v!==G.flame.u&&Math.abs(v.x-e.x)<UR+3&&Math.abs(v.y-e.y)<UR+3){G.flame.hits.set(v,(G.flame.hits.get(v)||0)+2.6);dead=true;break}
@@ -780,7 +840,7 @@ function update(dt){T+=dt;
   for(let i=G.proj.length-1;i>=0;i--){const p=G.proj[i],r=stepProj(p,dt,false);
     if(p.type==='bazooka'||p.type==='howitzer'||p.type==='nuke'||p.type==='cluster')G.parts.push({k:G.L.under?'bubble':'smoke',x:p.x,y:p.y,vx:0,vy:-10,life:0.6,max:0.6,r:p.type==='nuke'?7:4});
     if(r==='split')airburst(p);else if(r==='boom'){G.proj.splice(i,1);detonate(p)}else if(r==='gone')G.proj.splice(i,1)}
-  stepBarrels(dt);
+  stepBarrels(dt);stepGeysers(dt);
   for(const v of G.units){stepUnit(v,dt);if(v.alive&&v.burn>0&&Math.random()<0.3)G.parts.push({k:'fire',x:v.x+R(-6,6),y:v.y-R(0,8),vx:R(-10,10),vy:-40,life:0.4,max:0.4,r:R(3,5)})}
   stepCrates(dt);
   if(G.state==='resolve'){if(stable()){G.stT+=dt;if(G.stT>0.7){
@@ -820,7 +880,9 @@ function drawBG(){ctx.setTransform(dpr,0,0,dpr,0,0);const l=G.lvl;let gr=ctx.cre
   else if(l===6){gr.addColorStop(0,'#6f7f8c');gr.addColorStop(1,'#d8a982')}
   else if(l===7){gr.addColorStop(0,'#5fae9c');gr.addColorStop(1,'#e6f3c4')}
   else if(l===8){gr.addColorStop(0,'#0e1238');gr.addColorStop(1,'#6f8fd0')}
-  else{gr.addColorStop(0,'#4fb0f0');gr.addColorStop(1,'#ffd3ea')}
+  else if(l===9){gr.addColorStop(0,'#4fb0f0');gr.addColorStop(1,'#ffd3ea')}
+  else if(l===10){gr.addColorStop(0,'#120e0b');gr.addColorStop(1,'#241b15')}
+  else{gr.addColorStop(0,'#1a0204');gr.addColorStop(1,'#a8200c')}
   ctx.fillStyle=gr;ctx.fillRect(0,0,vw,vh);
   if(l===4){ctx.fillStyle='rgba(255,236,170,.95)';ctx.beginPath();ctx.arc(vw*0.2-cam.x*cam.s*0.02,vh*0.3,Math.min(vw,vh)*0.09,0,7);ctx.fill()}
   if(l===5){ctx.fillStyle='rgba(255,246,228,.9)';ctx.beginPath();ctx.arc(vw*0.8-cam.x*cam.s*0.02,vh*0.16,Math.min(vw,vh)*0.035,0,7);ctx.fill();
@@ -841,7 +903,11 @@ function drawBG(){ctx.setTransform(dpr,0,0,dpr,0,0);const l=G.lvl;let gr=ctx.cre
     for(const s of G.stars){const x=((s.x*vw*2-cam.x*cam.s*s.d*0.12)%vw+vw)%vw,y=((s.y*vh*2-cam.y*cam.s*s.d*0.12)%vh+vh)%vh;ctx.fillStyle='rgba(255,255,255,'+(s.a*(0.7+0.3*Math.sin(T*2+s.x*50)))+')';ctx.fillRect(x,y,s.r,s.r)}
     const pr=Math.min(vw,vh)*0.2,px=vw*0.78-cam.x*cam.s*0.03,py=vh*0.28,pg=ctx.createRadialGradient(px-pr*0.4,py-pr*0.4,pr*0.1,px,py,pr);pg.addColorStop(0,'#ffb27a');pg.addColorStop(1,'#8a2f2a');
     ctx.fillStyle=pg;ctx.beginPath();ctx.arc(px,py,pr,0,7);ctx.fill();ctx.strokeStyle='rgba(255,215,175,.6)';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(px,py,pr*1.7,pr*0.35,-0.25,0,7);ctx.stroke()}
-  if(l===3){for(const b of G.bub){b.y-=b.s*0.0008;if(b.y<-0.02)b.y=1.02;ctx.fillStyle='rgba(255,'+Math.round(120+b.r*30)+',50,'+(0.35+0.4*Math.sin(T*3+b.s))+')';ctx.fillRect(b.x*vw+Math.sin(T+b.s)*8,b.y*vh,b.r,b.r)}}
+  if(l===10){if(!BRICK){const pc=document.createElement('canvas');pc.width=48;pc.height=24;const g2=pc.getContext('2d');g2.fillStyle='#1c1511';g2.fillRect(0,0,48,24);g2.fillStyle='#2e231c';g2.fillRect(1,1,22,10);g2.fillRect(25,1,22,10);g2.fillRect(-11,13,22,10);g2.fillRect(13,13,22,10);g2.fillRect(37,13,22,10);BRICK=ctx.createPattern(pc,'repeat')}
+    ctx.save();ctx.translate(-cam.x*cam.s*0.6,-cam.y*cam.s*0.6);ctx.fillStyle=BRICK;ctx.fillRect(cam.x*cam.s*0.6-10,cam.y*cam.s*0.6-10,vw+20,vh+20);ctx.restore();
+    ctx.fillStyle='rgba(150,220,70,.5)';for(let i=0;i<14;i++){const b=G.bub[i];b.y+=b.s*0.0009;if(b.y>1.02)b.y=-0.02;ctx.fillRect(b.x*vw,b.y*vh,1.5,6)}}
+  if(l===11){ctx.strokeStyle='rgba(20,8,8,.75)';ctx.lineWidth=2.5;for(let i=0;i<5;i++){const x0=((i*vw/4.4+60-cam.x*cam.s*0.12)%vw+vw)%vw,len=vh*(0.18+hs(i,9)*0.25),sw=Math.sin(T*0.7+i)*6;for(let y=0;y<len;y+=11){ctx.beginPath();ctx.ellipse(x0+sw*y/len,y,3,5.5,0,0,7);ctx.stroke()}}}
+  if(l===3||l===11){for(const b of G.bub){b.y-=b.s*0.0008;if(b.y<-0.02)b.y=1.02;ctx.fillStyle='rgba(255,'+Math.round(120+b.r*30)+',50,'+(0.35+0.4*Math.sin(T*3+b.s))+')';ctx.fillRect(b.x*vw+Math.sin(T+b.s)*8,b.y*vh,b.r,b.r)}}
   for(const b of bgL){ctx.setTransform(dpr*cam.s,0,0,dpr*cam.s,dpr*(vw/2-cam.x*cam.s*b.p),dpr*(vh/2-cam.y*cam.s));ctx.fillStyle=b.col;ctx.fill(b.path)}}
 
 function drawUnit(u,active){const c=ctx,f=Math.cos(u.aim)>=0?1:-1,col=COLS[u.team];c.save();c.translate(u.x,u.y);
@@ -858,6 +924,8 @@ function drawUnit(u,active){const c=ctx,f=Math.cos(u.aim)>=0?1:-1,col=COLS[u.tea
   else if(hl==='explorer'){c.fillStyle='#d9c58c';c.beginPath();c.ellipse(0,-6,UR+5,2.6,0,0,7);c.fill();c.beginPath();c.arc(0,-6,UR-1.5,Math.PI,0);c.fill();c.fillStyle='#7a5c2e';c.fillRect(-UR+1.5,-9,UR*2-3,2.4)}
   else if(hl==='parka'){c.lineCap='round';c.strokeStyle='#e8692c';c.lineWidth=6;c.beginPath();c.arc(0,-1,UR+2.5,Math.PI*0.92,Math.PI*2.08);c.stroke();c.strokeStyle='#f6f2ea';c.lineWidth=3.4;c.beginPath();c.arc(0,-1,UR+0.6,Math.PI*0.95,Math.PI*2.05);c.stroke();c.lineCap='butt'}
   else if(hl==='party'){c.fillStyle='#ff5fa2';c.beginPath();c.moveTo(-7,-UR+3);c.lineTo(7,-UR+3);c.lineTo(f*2,-UR-15);c.closePath();c.fill();c.strokeStyle='#ffd23f';c.lineWidth=2;c.beginPath();c.moveTo(-4.5,-UR-2);c.lineTo(5,-UR-1);c.moveTo(-2,-UR-8);c.lineTo(3.5,-UR-7.5);c.stroke();c.fillStyle='#fff';c.beginPath();c.arc(f*2,-UR-15,2.6,0,7);c.fill()}
+  else if(hl==='gasmask'){c.strokeStyle='#2a2e2a';c.lineWidth=2.4;c.beginPath();c.arc(0,-1,UR-1,Math.PI*1.05,Math.PI*1.95);c.stroke();c.fillStyle='#4a5048';c.beginPath();c.ellipse(f*3,5,6,4.5,0,0,7);c.fill();c.fillStyle='#6b7a5a';c.beginPath();c.arc(f*8,8,3.2,0,7);c.fill()}
+  else if(hl==='horns'){c.fillStyle='#c41e1e';for(const sx of[-1,1]){c.beginPath();c.moveTo(sx*7,-UR+4);c.quadraticCurveTo(sx*13,-UR-3,sx*9,-UR-10);c.lineTo(sx*4,-UR+1);c.closePath();c.fill()}}
   else if(hl==='diver'){c.strokeStyle='#d4a94c';c.lineWidth=2.5;c.fillStyle='rgba(190,235,255,.16)';c.beginPath();c.arc(0,-1,UR+4,0,7);c.fill();c.stroke();c.fillStyle='#d4a94c';c.fillRect(-4,-UR-7,8,3)}
   else{c.strokeStyle='rgba(225,240,255,.85)';c.lineWidth=1.6;c.fillStyle='rgba(200,240,255,.14)';c.beginPath();c.arc(0,-1,UR+4,0,7);c.fill();c.stroke();c.beginPath();c.moveTo(-f*6,-UR-3);c.lineTo(-f*9,-UR-11);c.stroke();c.fillStyle=col;c.beginPath();c.arc(-f*9,-UR-12,2,0,7);c.fill()}
   c.restore();
@@ -929,9 +997,12 @@ function drawCrate(cr){const c=ctx;c.save();c.translate(cr.x,cr.y);
   c.fillStyle='#9a6b34';c.fillRect(-10,-10,20,20);c.strokeStyle='#4f3415';c.lineWidth=2;c.strokeRect(-10,-10,20,20);c.beginPath();c.moveTo(-10,-10);c.lineTo(10,10);c.stroke();
   c.fillStyle='#ffd23f';c.fillRect(-10,-2,20,4);c.restore()}
 
+function drawLiq(){const q=G.L.liq,wy=G.L.liqY||G.L.deathY,wv=x=>wy-4+Math.sin(x*q.f+T*q.s)*q.a,bot=G.L.liqBehind?H:H+2000;ctx.fillStyle=q.fill;ctx.beginPath();ctx.moveTo(-2000,bot);for(let x=-2000;x<=W+2000;x+=40)ctx.lineTo(x,wv(x));ctx.lineTo(W+2000,bot);ctx.closePath();ctx.fill();
+  ctx.strokeStyle=q.top;ctx.lineWidth=q.lw;ctx.beginPath();for(let x=-2000;x<=W+2000;x+=40)ctx.lineTo(x,wv(x));ctx.stroke()}
 function render(){drawBG();const sx=G.shake?R(-G.shake,G.shake):0,sy=G.shake?R(-G.shake,G.shake):0;
   ctx.setTransform(dpr*cam.s,0,0,dpr*cam.s,dpr*(vw/2-cam.x*cam.s+sx),dpr*(vh/2-cam.y*cam.s+sy));
   const x0=cam.x-vw/2/cam.s,y0=cam.y-vh/2/cam.s,ax=Math.max(0,Math.floor(x0)),ay=Math.max(0,Math.floor(y0)),bx=Math.min(W,Math.ceil(x0+vw/cam.s)+1),by=Math.min(H,Math.ceil(y0+vh/cam.s)+1);
+  if(G.L.liqBehind)drawLiq();
   if(bx>ax&&by>ay)ctx.drawImage(tcv,ax,ay,bx-ax,by-ay,ax,ay,bx-ax,by-ay);
   if(G.mode==='play')for(const z of G.fallout){const g=ctx.createRadialGradient(z.x,z.y,0,z.x,z.y,z.r);g.addColorStop(0,'rgba(150,255,60,.20)');g.addColorStop(0.8,'rgba(150,255,60,.10)');g.addColorStop(1,'rgba(150,255,60,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(z.x,z.y,z.r,0,7);ctx.fill();
     ctx.strokeStyle='rgba(180,255,90,'+(0.35+0.2*Math.sin(T*3))+')';ctx.lineWidth=2/cam.s;ctx.setLineDash([10/cam.s,8/cam.s]);ctx.stroke();ctx.setLineDash([])}
@@ -940,6 +1011,7 @@ function render(){drawBG();const sx=G.shake?R(-G.shake,G.shake):0,sy=G.shake?R(-
     for(const u of G.units)if(u.alive&&u!==G.cur)drawUnit(u,false);if(G.cur&&G.cur.alive)drawUnit(G.cur,true);
     if(G.cur&&G.cur.alive&&(humanTurn()||G.state==='cpu'))drawAim(G.cur)}
   for(const b of G.barrels)drawBarrel(b);
+  if(G.mode==='play')for(const g of G.geysers)drawGeyser(g);
   for(const p of G.proj)drawProj(p);
   if(G.jet)drawJet(G.jet);
   for(const e of G.embers){const a=e.life/e.max;ctx.fillStyle='rgba(255,'+Math.round(90+a*150)+',40,'+(0.4+a*0.5)+')';ctx.beginPath();ctx.arc(e.x,e.y,4+(1-a)*7,0,7);ctx.fill()}
@@ -951,9 +1023,8 @@ function render(){drawBG();const sx=G.shake?R(-G.shake,G.shake):0,sy=G.shake?R(-
     else{ctx.fillStyle=p.c;ctx.globalAlpha=Math.min(1,a*2);ctx.fillRect(p.x-p.r/2,p.y-p.r/2,p.r,p.r);ctx.globalAlpha=1}}
   for(const t of G.tracers){ctx.strokeStyle='rgba(255,230,140,'+(t.life/0.15)+')';ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(t.x1,t.y1);ctx.lineTo(t.x2,t.y2);ctx.stroke()}
   for(const b of G.beams){const a=b.life/0.5;ctx.lineCap='round';ctx.strokeStyle='rgba(255,40,80,'+(a*0.5)+')';ctx.lineWidth=12*a+2;ctx.beginPath();ctx.moveTo(b.x1,b.y1);ctx.lineTo(b.x2,b.y2);ctx.stroke();ctx.strokeStyle='rgba(255,230,240,'+a+')';ctx.lineWidth=2.5;ctx.stroke();ctx.lineCap='butt'}
-  if(G.L.liq){const q=G.L.liq,wy=G.L.deathY,wv=x=>wy-4+Math.sin(x*q.f+T*q.s)*q.a;ctx.fillStyle=q.fill;ctx.beginPath();ctx.moveTo(-2000,H+2000);for(let x=-2000;x<=W+2000;x+=40)ctx.lineTo(x,wv(x));ctx.lineTo(W+2000,H+2000);ctx.closePath();ctx.fill();
-    ctx.strokeStyle=q.top;ctx.lineWidth=q.lw;ctx.beginPath();for(let x=-2000;x<=W+2000;x+=40)ctx.lineTo(x,wv(x));ctx.stroke()}
-  else if(G.L.under){const g=ctx.createLinearGradient(0,H-160,0,H+40);g.addColorStop(0,'rgba(1,12,24,0)');g.addColorStop(1,'rgba(1,12,24,1)');ctx.fillStyle=g;ctx.fillRect(-2000,H-160,W+4000,2200)}
+  if(G.L.liq&&!G.L.liqBehind)drawLiq();
+  if(G.L.under){const g=ctx.createLinearGradient(0,H-160,0,H+40);g.addColorStop(0,'rgba(1,12,24,0)');g.addColorStop(1,'rgba(1,12,24,1)');ctx.fillStyle=g;ctx.fillRect(-2000,H-160,W+4000,2200)}
   const fs=Math.max(12,14/Math.max(cam.s,0.6));ctx.textAlign='center';ctx.font='900 '+fs+'px Nunito,sans-serif';
   for(const t of G.texts){ctx.globalAlpha=Math.min(1,t.life);ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.75)';ctx.strokeText(t.t,t.x,t.y);ctx.fillStyle=t.c;ctx.fillText(t.t,t.x,t.y);ctx.globalAlpha=1}
   ctx.setTransform(dpr,0,0,dpr,0,0);
@@ -1056,13 +1127,18 @@ document.addEventListener('gesturestart',e=>e.preventDefault());
 document.addEventListener('dblclick',e=>e.preventDefault());
 
 /* ---------- menu ---------- */
-function renderCards(){const sl=$('#cards').scrollLeft;$('#cards').innerHTML=LV.map((l,i)=>'<button class="card'+(i===prefs.lvl?' sel':'')+'" data-i="'+i+'">'+l.art+(prefs.beaten.indexOf(i)>=0?'<em>Cleared</em>':'')+'<b>'+l.name+'</b><small>'+l.sub+'</small></button>').join('');$('#cards').scrollLeft=sl}
+/* Progression: a map opens once the one before it has been won (cleared maps stay open). #unlockall in the URL opens
+   everything for this visit without saving it. */
+const UNLOCK_ALL=location.hash==='#unlockall';
+function unlocked(i){return UNLOCK_ALL||i===0||prefs.beaten.indexOf(i)>=0||prefs.beaten.indexOf(i-1)>=0}
+function renderCards(){const sl=$('#cards').scrollLeft;$('#cards').innerHTML=LV.map((l,i)=>'<button class="card'+(i===prefs.lvl?' sel':'')+(unlocked(i)?'':' lock')+'" data-i="'+i+'"'+(unlocked(i)?'':' aria-disabled="true"')+'>'+l.art+(prefs.beaten.indexOf(i)>=0?'<em>Cleared</em>':unlocked(i)?'':'<em class="lk"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Locked</em>')+'<b>'+l.name+'</b><small>'+(unlocked(i)?l.sub:'Win '+LV[i-1].name+' to unlock')+'</small></button>').join('');$('#cards').scrollLeft=sl;const nb=LV.filter((l,i)=>prefs.beaten.indexOf(i)>=0).length;$('#prog').textContent=nb+' of '+LV.length+' battlegrounds cleared'+(UNLOCK_ALL?' · all unlocked for this visit':'')}
 $('#cards').addEventListener('wheel',e=>{const c=$('#cards');if(Math.abs(e.deltaY)>Math.abs(e.deltaX)&&c.scrollWidth>c.clientWidth){c.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});
-$('#cards').addEventListener('click',e=>{const b=e.target.closest('.card');if(!b)return;prefs.lvl=+b.dataset.i;store.set('lvl',prefs.lvl);renderCards();buildLevel(prefs.lvl)});
+$('#cards').addEventListener('click',e=>{const b=e.target.closest('.card');if(!b)return;if(!unlocked(+b.dataset.i)){b.classList.remove('nope');void b.offsetWidth;b.classList.add('nope');return}prefs.lvl=+b.dataset.i;store.set('lvl',prefs.lvl);renderCards();buildLevel(prefs.lvl)});
 function seg(id,key){const el=$('#'+id),sync=()=>{for(const b of el.querySelectorAll('button'))b.classList.toggle('on',String(prefs[key])===b.dataset.v)};
   el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;prefs[key]=key==='skill'?v:+v;store.set(key,prefs[key]);sync();if(key==='sound'&&prefs.sound)sfx.blip()});sync()}
 seg('segSize','size');seg('segSkill','skill');seg('segSound','sound');
-$('#go').addEventListener('click',()=>{audio();startGame(prefs.lvl)});
+$('#go').addEventListener('click',()=>{audio();if(!unlocked(prefs.lvl))return;startGame(prefs.lvl)});
+if(!unlocked(prefs.lvl)){let i=0;while(i+1<LV.length&&unlocked(i+1))i++;prefs.lvl=i}
 renderCards();buildLevel(prefs.lvl);{const se=$('#cards .sel');if(se)$('#cards').scrollLeft=se.offsetLeft-$('#cards').offsetLeft-10}
 
 /* ---------- loop ---------- */
