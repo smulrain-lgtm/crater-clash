@@ -657,16 +657,15 @@ if(!prefs.cleared){prefs.cleared=store.get('beaten',[]).map(i=>OLD_IDS[i]).filte
 const hiFx=()=>prefs.gfx!==0;
 /* ---------- Phase 2 atmosphere (ROADMAP 2.1-2.5) ----------
    LOOK per map: grade = soft-light colour wash [r,g,b,a], vig = vignette strength, haze = colour distant layers fade into,
-   lava = glowing liquid, dry = liquid is not water-like (no foam or shimmer). Prototyped on FX2P maps until sign-off;
-   #fx2all previews everywhere, #nofx2 turns Phase 2 off for comparison. Graphics: Low also turns it off. */
+   lava = glowing liquid, dry = liquid is not water-like (no foam or shimmer). On for every map since sign-off;
+   #nofx2 turns Phase 2 off for comparison. Graphics: Low also turns it off. */
 const LOOK={peaks:{grade:[255,214,160,.18],vig:.2,haze:[226,242,255]},beach:{grade:[255,170,110,.22],vig:.3,haze:[255,201,160]},jungle:{grade:[120,200,120,.15],vig:.35,haze:[230,243,196]},
   canyon:{grade:[255,160,80,.22],vig:.3,haze:[255,224,176]},cinder:{grade:[255,90,40,.22],vig:.42,haze:[184,68,26],lava:1},scrap:{grade:[180,160,120,.15],vig:.35,haze:[216,169,130],dry:1},
   pirate:{grade:[255,220,160,.12],vig:.28,haze:[216,240,255]},park:{grade:[255,180,220,.15],vig:.25,haze:[255,211,234]},mars:{grade:[255,130,80,.2],vig:.32,haze:[242,207,166]},
   moon:{grade:[150,170,220,.15],vig:.4,haze:[20,22,34]},grave:{grade:[110,120,200,.25],vig:.5,haze:[44,40,80]},abyss:{grade:[60,160,220,.22],vig:.45,haze:[2,26,51]},
   ice:{grade:[150,200,255,.2],vig:.35,haze:[111,143,208]},station:{grade:[120,140,255,.15],vig:.4,haze:[12,21,51]},sky:{grade:[150,110,220,.2],vig:.38,haze:[122,74,106],dry:1},
   sewer:{grade:[140,200,80,.15],vig:.48,haze:[36,27,21]},hell:{grade:[255,60,30,.25],vig:.42,haze:[168,32,12],lava:1}};
-const FX2P=new Set(['peaks','cinder','hell','sky']);
-const fx2=()=>hiFx()&&!!G.L&&!/nofx2/.test(location.hash)&&(FX2P.has(G.L.id)||/fx2all/.test(location.hash));
+const fx2=()=>hiFx()&&!!G.L&&!/nofx2/.test(location.hash);
 function muzzle(x,y,ang,r){if(fx2())G.parts.push({k:'muzzle',x,y,a:ang,r,life:0.09,max:0.09})}
 function ripple(x){if(G.L.liq&&fx2())G.ripples.push({x,t:T})}
 let TD=null,GRAIN=null;
