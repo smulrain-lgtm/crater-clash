@@ -1321,15 +1321,14 @@ function render(){drawBG();const sx=G.shake?R(-G.shake,G.shake):0,sy=G.shake?R(-
    bloom (bright things bleed light), light from explosions and muzzle flashes falling on nearby terrain and critters,
    heat shimmer over lava and around fire, and a shockwave ripple that bends the picture outwards from each blast.
    No library: three small shaders. If WebGL is missing or the context is lost, or graphics are on Low, the overlay is hidden
-   and the 2D canvas shows through unchanged. Prototyped on GLP maps until sign-off; #glall previews everywhere, #nogl turns it off. */
-const GLP=new Set(['peaks','cinder','hell','sky']);
+   and the 2D canvas shows through unchanged. On for every map since sign-off; #nogl turns it off. */
 /* Per-map bloom: th = brightness where bloom starts (0..1), bl = bloom strength, li = strength of light from blasts and flashes. Bright daytime maps need a high threshold
    or the whole sky would glow; night and lava maps can bloom from lower down. */
 const GLK={peaks:{th:.8,bl:.4,li:0.4},beach:{th:.8,bl:.4,li:0.4},park:{th:.8,bl:.4,li:0.4},pirate:{th:.8,bl:.4,li:0.4},canyon:{th:.78,bl:.45,li:0.45},mars:{th:.75,bl:.5,li:0.55},
   jungle:{th:.72,bl:.5,li:0.6},scrap:{th:.72,bl:.5,li:0.6},ice:{th:.72,bl:.5,li:0.55},cinder:{th:.55,bl:.75,li:1},hell:{th:.55,bl:.75,li:1},sky:{th:.45,bl:1,li:1},
   moon:{th:.6,bl:.7,li:1},grave:{th:.55,bl:.8,li:1},abyss:{th:.55,bl:.75,li:1},station:{th:.55,bl:.8,li:1},sewer:{th:.55,bl:.75,li:1}};
 let GX=null;
-const glWant=()=>hiFx()&&!!G.L&&!/nogl/.test(location.hash)&&(GLP.has(G.L.id)||/glall/.test(location.hash))&&!(GX&&GX.dead);
+const glWant=()=>hiFx()&&!!G.L&&!/nogl/.test(location.hash)&&!(GX&&GX.dead);
 function glInit(){GX={ok:false,vis:false,c:$('#gl')};const c=GX.c;let gl=null;
   try{gl=c.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false,premultipliedAlpha:false,preserveDrawingBuffer:false})}catch(e){}
   if(!gl){GX.dead=true;return}
