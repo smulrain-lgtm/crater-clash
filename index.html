@@ -497,6 +497,7 @@ function colSky(d,x,y){const n=hs(x,y),m=mat[y*W+x];
   if(d<3)return[150+n*14,150+n*14,160+n*14];
   if(d<9)return[64+n*10,66+n*10,76+n*10];
   const wx=x%28,wy=y%36;if(d>16&&wx>=7&&wx<20&&wy>=10&&wy<26){const k=hs(x/28|0,y/36|0);return k>0.62?[255,214-n*20,120]:k>0.5?[150,190,255]:[34+n*8,40+n*8,62+n*10]}
+  if(d>16&&wx>=3&&wx<24&&wy>=6&&wy<30&&hs(x/28|0,y/36|0)>0.62&&fx2()){const q=1-Math.max(Math.abs(wx-13.5)/10.5,Math.abs(wy-18)/12);return[120+q*90+n*14,106+q*60+n*14,100+q*10+n*14]}
   return[88+n*14,92+n*14,108+n*14]}
 
 /* ---------- terrain shading (ROADMAP 1.1-1.3) ----------
@@ -654,6 +655,30 @@ if(!prefs.cleared){prefs.cleared=store.get('beaten',[]).map(i=>OLD_IDS[i]).filte
 {const id=store.get('lvlId',null)||OLD_IDS[store.get('lvl',0)]||'peaks';prefs.lvl=Math.max(0,LV.findIndex(l=>l.id===id))}
 /* Graphics High/Low (ROADMAP tooling): Low drops glows, gradient fire, extra smoke and the terrain drop shadow. */
 const hiFx=()=>prefs.gfx!==0;
+/* ---------- Phase 2 atmosphere (ROADMAP 2.1-2.5) ----------
+   LOOK per map: grade = soft-light colour wash [r,g,b,a], vig = vignette strength, haze = colour distant layers fade into,
+   lava = glowing liquid, dry = liquid is not water-like (no foam or shimmer). Prototyped on FX2P maps until sign-off;
+   #fx2all previews everywhere, #nofx2 turns Phase 2 off for comparison. Graphics: Low also turns it off. */
+const LOOK={peaks:{grade:[255,214,160,.18],vig:.2,haze:[226,242,255]},beach:{grade:[255,170,110,.22],vig:.3,haze:[255,201,160]},jungle:{grade:[120,200,120,.15],vig:.35,haze:[230,243,196]},
+  canyon:{grade:[255,160,80,.22],vig:.3,haze:[255,224,176]},cinder:{grade:[255,90,40,.22],vig:.42,haze:[184,68,26],lava:1},scrap:{grade:[180,160,120,.15],vig:.35,haze:[216,169,130],dry:1},
+  pirate:{grade:[255,220,160,.12],vig:.28,haze:[216,240,255]},park:{grade:[255,180,220,.15],vig:.25,haze:[255,211,234]},mars:{grade:[255,130,80,.2],vig:.32,haze:[242,207,166]},
+  moon:{grade:[150,170,220,.15],vig:.4,haze:[20,22,34]},grave:{grade:[110,120,200,.25],vig:.5,haze:[44,40,80]},abyss:{grade:[60,160,220,.22],vig:.45,haze:[2,26,51]},
+  ice:{grade:[150,200,255,.2],vig:.35,haze:[111,143,208]},station:{grade:[120,140,255,.15],vig:.4,haze:[12,21,51]},sky:{grade:[150,110,220,.2],vig:.38,haze:[122,74,106],dry:1},
+  sewer:{grade:[140,200,80,.15],vig:.48,haze:[36,27,21]},hell:{grade:[255,60,30,.25],vig:.42,haze:[168,32,12],lava:1}};
+const FX2P=new Set(['peaks','cinder','hell','sky']);
+const fx2=()=>hiFx()&&!!G.L&&!/nofx2/.test(location.hash)&&(FX2P.has(G.L.id)||/fx2all/.test(location.hash));
+function muzzle(x,y,ang,r){if(fx2())G.parts.push({k:'muzzle',x,y,a:ang,r,life:0.09,max:0.09})}
+function ripple(x){if(G.L.liq&&fx2())G.ripples.push({x,t:T})}
+let TD=null,GRAIN=null;
+/* Close zoom (ROADMAP 2.5): the visible terrain is drawn into a device-resolution canvas and a fine grain is laid over it
+   (source-atop, so only the ground gets it), anchored to the world so it pans with the terrain. */
+function drawTerrainDetail(ax,ay,bx,by,ox,oy){if(!TD){TD=document.createElement('canvas')}if(TD.width!==cv.width||TD.height!==cv.height){TD.width=cv.width;TD.height=cv.height}
+  const t=TD.getContext('2d');if(!GRAIN){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),im=g.createImageData(128,128);
+    for(let i=0;i<128*128;i++){const v=Math.random()<0.5?0:255,k=i*4;im.data[k]=im.data[k+1]=im.data[k+2]=v;im.data[k+3]=Math.random()*30}g.putImageData(im,0,0);GRAIN=t.createPattern(c,'repeat')}
+  t.setTransform(1,0,0,1,0,0);t.globalCompositeOperation='source-over';t.clearRect(0,0,TD.width,TD.height);
+  const e=dpr*(vw/2-cam.x*cam.s+ox),f=dpr*(vh/2-cam.y*cam.s+oy);t.setTransform(dpr*cam.s,0,0,dpr*cam.s,e,f);t.drawImage(tcv,ax,ay,bx-ax,by-ay,ax,ay,bx-ax,by-ay);
+  t.setTransform(1,0,0,1,0,0);t.globalCompositeOperation='source-atop';if(GRAIN.setTransform)GRAIN.setTransform(new DOMMatrix([1,0,0,1,((e%128)+128)%128,((f%128)+128)%128]));t.fillStyle=GRAIN;t.fillRect(0,0,TD.width,TD.height);
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(TD,0,0);ctx.restore()}
 const isCleared=i=>i>=0&&i<LV.length&&prefs.cleared.indexOf(LV[i].id)>=0;
 
 /* ---------- audio ---------- */
@@ -664,7 +689,7 @@ function tone(f0,f1,dur,vol,type){const a=audio();if(!a)return;const t=a.current
 const sfx={boom:b=>noiseHit(b?1100:2200,50,b?1.1:0.35,b?0.9:0.4),shot:()=>noiseHit(4000,300,0.12,0.35),launch:()=>tone(180,520,0.25,0.06,'sawtooth'),bounce:()=>tone(300,180,0.07,0.08),blip:()=>tone(660,880,0.08,0.05),splash:()=>noiseHit(1500,200,0.6,0.35)};
 
 /* ---------- game state ---------- */
-let G={geysers:[],barrels:[],tideT:0,storm:false,mode:'menu',lvl:prefs.lvl,units:[],proj:[],parts:[],texts:[],tracers:[],beams:[],graves:[],crates:[],embers:[],fallout:[],flash:0,shake:0,bub:[],stars:[]};
+let G={ripples:[],geysers:[],barrels:[],tideT:0,storm:false,mode:'menu',lvl:prefs.lvl,units:[],proj:[],parts:[],texts:[],tracers:[],beams:[],graves:[],crates:[],embers:[],fallout:[],flash:0,shake:0,bub:[],stars:[]};
 const cam={x:W/2,y:H/2,s:0.5};
 let bgL=[],T=0,BRICK=null;
 
@@ -673,7 +698,7 @@ function ridge(base,amp,oct,col,p){const f=noise1(oct),g2=noise1(oct*3),path=new
 function cityRidge(base,minH,maxH,col,p,lit){const path=new Path2D(),win=new Path2D();let x=-1600;path.moveTo(-1600,H+3000);
   while(x<W+1600){const w=R(60,170),top=base-R(minH,maxH);path.lineTo(x,top);path.lineTo(x+w,top);
     for(let wy=top+12;wy<base+260;wy+=24)for(let wx=x+8;wx<x+w-12;wx+=18)if(Math.random()<0.22)win.rect(wx,wy,7,11);x+=w}
-  path.lineTo(W+1600,H+3000);path.closePath();return[{p,col,path},{p,col:lit,path:win}]}
+  path.lineTo(W+1600,H+3000);path.closePath();return[{p,col,path},{p,col:lit,path:win,add:1}]}
 function buildLevel(i){mask.fill(0);mat.fill(0);const L=LV[i];G.lvl=i;G.L=L;if(L.tide)L.deathY=L.tide.lo;G.tideT=L.deathY;G.storm=false;G.barrels=[];G.geysers=[];L.gen();paint(L);
   if(L.id==='peaks')bgL=[ridge(H*0.5,360,6,'#b6cfe6',0.3),ridge(H*0.62,300,9,'#8eaecb',0.55)];
   else if(L.id==='abyss')bgL=[ridge(H*0.55,260,7,'#0f4f74',0.3),ridge(H*0.66,210,11,'#0b3d5c',0.55)];
@@ -691,6 +716,9 @@ function buildLevel(i){mask.fill(0);mat.fill(0);const L=LV[i];G.lvl=i;G.L=L;if(L
   else if(L.id==='grave')bgL=[ridge(H*0.55,200,7,'#1c1a34',0.3),ridge(H*0.64,150,12,'#14132a',0.55)];
   else if(L.id==='sky')bgL=cityRidge(H*0.6,140,420,'#1c1f44',0.3,'rgba(255,214,120,.32)').concat(cityRidge(H*0.72,80,320,'#12142e',0.55,'rgba(255,200,110,.42)'));
   else bgL=[];
+  /* A third, farthest ridge: the first layer's colour mixed halfway into the map's haze (ROADMAP 2.3). Drawn only with Phase 2 on. */
+  {const lk=LOOK[L.id];if(lk&&bgL.length&&!/^(sky|pirate|beach|park)$/.test(L.id)&&typeof bgL[0].col==='string'&&bgL[0].col[0]==='#'){const c0=bgL[0].col,h=lk.haze,m=k=>Math.round(parseInt(c0.substr(1+k*2,2),16)*0.45+h[k]*0.55);
+    bgL.unshift(Object.assign(ridge(H*0.44,240,4,'rgb('+m(0)+','+m(1)+','+m(2)+')',0.15),{far:1}))}}
   G.bub=[];for(let k=0;k<40;k++)G.bub.push({x:Math.random(),y:Math.random(),r:R(1,3.5),s:R(12,40)});
   G.stars=[];for(let k=0;k<160;k++)G.stars.push({x:Math.random(),y:Math.random(),d:R(0.2,1),r:Math.random()<0.1?2:1,a:R(0.3,1)})}
 
@@ -712,7 +740,7 @@ function startGame(i){buildLevel(i);prefs.lvl=i;store.set('lvlId',LV[i].id);
   for(let k=0;k<60&&G.geysers.length<(G.L.geysers||0);k++){const x=R(220,W-220),y=surfaceAt(Math.floor(x));if(y<60||y>G.L.deathY-60||G.units.some(u=>Math.abs(u.x-x)<45)||G.geysers.some(g=>Math.abs(g.x-x)<260))continue;G.geysers.push({x,y,cd:2+Math.floor(Math.random()*3),t:0,hits:null})}
   G.total=[0,1].map(t=>G.units.filter(u=>u.team===t).length*100);
   const am={};for(const w of ORDER)am[w]=WD[w].a;
-  Object.assign(G,{mode:'play',proj:[],parts:[],texts:[],tracers:[],beams:[],graves:[],crates:[],embers:[],fallout:[],flame:null,jet:null,flash:0,ammo:[Object.assign({},am),Object.assign({},am)],team:1,ptr:[-1,-1],cur:null,state:'resolve',stT:0,weapon:'bazooka',hw:'bazooka',burst:null,shotsLeft:2,returnToAim:false,overview:false,timer:45,turns:0,round:0,hold:0,walkAcc:0,shake:0,paused:false,ai:null,first:true,zoom:1,pan:{x:0,y:0},pinching:false,tgt:null,statusDone:false,retreatT:0,cw:null});
+  Object.assign(G,{ripples:[],mode:'play',proj:[],parts:[],texts:[],tracers:[],beams:[],graves:[],crates:[],embers:[],fallout:[],flame:null,jet:null,flash:0,ammo:[Object.assign({},am),Object.assign({},am)],team:1,ptr:[-1,-1],cur:null,state:'resolve',stT:0,weapon:'bazooka',hw:'bazooka',burst:null,shotsLeft:2,returnToAim:false,overview:false,timer:45,turns:0,round:0,hold:0,walkAcc:0,shake:0,paused:false,ai:null,first:true,zoom:1,pan:{x:0,y:0},pinching:false,tgt:null,statusDone:false,retreatT:0,cw:null});
   const g=G.L.g;G.vmax=1100*Math.sqrt(g/600)*G.L.vmul;G.jumpV=Math.sqrt(2*g*46)*(G.L.jumpMul||1);G.jumpVx=115*Math.sqrt(g/600);G.fallV=Math.sqrt(2*g*(G.L.fallH||170));G.kb=Math.sqrt(g/600);
   $('#wlab').textContent=G.L.wlab;
   document.body.classList.add('play');show('menu',false);show('end',false);show('pause',false);setWeapon('bazooka');
@@ -768,7 +796,7 @@ function stepUnit(u,dt){if(!u.alive)return;
       if(imp>G.fallV&&!bm)damage(u,Math.round((imp-G.fallV)/(10*G.kb)*(G.L.fallMul||1)));break}
     else if(u.vy<0&&solid(u.x,ny-UR))u.vy=0;else u.y=ny}
   if(u.y>G.L.deathY||u.x<-40||u.x>W+40)lose(u)}
-function lose(u){if(!u.alive)return;u.alive=false;u.hp=0;floatText(u.x,Math.min(u.y,G.L.deathY)-20,G.L.lost,'#fff');sfx.splash();
+function lose(u){if(!u.alive)return;u.alive=false;u.hp=0;if(u.y>=(G.L.liqY||G.L.deathY)-30)ripple(u.x);floatText(u.x,Math.min(u.y,G.L.deathY)-20,G.L.lost,'#fff');sfx.splash();
   for(let i=0;i<14;i++)G.parts.push({k:G.L.splash[0],x:u.x,y:Math.min(u.y,G.L.deathY),vx:R(-80,80),vy:R(-260,-80),life:R(0.5,1),max:1,r:R(2,4),c:G.L.splash[1]})}
 function stepPx(u,dir){const nx=u.x+dir;if(solid(nx+dir*(UR-3),u.y-5))return;u.wt=T;u.wp=(u.wp||0)+0.4;
   for(let up=0;up<=6;up++){if(!solid(nx,u.y+UR-up)&&!solid(nx,u.y-UR-up)){u.x=nx;u.y-=up;for(let d=0;d<6&&!solid(u.x,u.y+UR+1);d++)u.y++;return}}}
@@ -826,7 +854,7 @@ function flightTime(q){for(let i=0;i<900;i++){const r=stepProj(q,1/60,true);if(r
 function airburst(p){p.split=true;const d=PD[p.type];
   for(let i=0;i<d.split;i++)G.proj.push({type:'bomblet',x:p.x,y:p.y,vx:p.vx*0.85+R(-170,170),vy:p.vy*0.6+R(-160,40),t:0,owner:null});
   G.parts.push({k:'ring',x:p.x,y:p.y,r:18,life:0.3,max:0.3});sparks(p.x,p.y);tone(900,300,0.15,0.07,'square')}
-function hitscan(u,ang,dmg,cr,kb,rng){const dx=Math.cos(ang),dy=Math.sin(ang);let x=u.x+dx*14,y=u.y-2+dy*14;const x1=x,y1=y;
+function hitscan(u,ang,dmg,cr,kb,rng){const dx=Math.cos(ang),dy=Math.sin(ang);let x=u.x+dx*14,y=u.y-2+dy*14;const x1=x,y1=y;muzzle(x1,y1,ang,7);
   for(let s=0;s<(rng||1500);s+=3){x+=dx*3;y+=dy*3;if(x<-50||x>W+50||y<-300||y>H+50)break;
     for(const v of G.units){if(!v.alive||v===u)continue;if((v.x-x)*(v.x-x)+(v.y-y)*(v.y-y)<(UR+1)*(UR+1)){damage(v,dmg);v.vx+=dx*kb*G.kb;v.vy+=dy*kb*G.kb-50*G.kb;v.ground=false;sparks(x,y);G.tracers.push({x1,y1,x2:x,y2:y,life:0.15});return}}
     if(hitCrate(x,y)){G.tracers.push({x1,y1,x2:x,y2:y,life:0.15});return}
@@ -880,6 +908,7 @@ function stepGeysers(dt){for(const g of G.geysers){if(g.t<=0)continue;g.t-=dt;
     for(const u of G.units)if(u.alive&&!g.hits.has(u)&&Math.abs(u.x-g.x)<24&&u.y<g.y+6&&u.y>g.y-260){g.hits.add(u);damage(u,20);u.burn=Math.max(u.burn,G.L.burnT||3);u.vy=-520*G.kb;u.vx+=(u.x<g.x?-1:1)*70;u.ground=false;u.sv=0;floatText(u.x,u.y-44,'Scorched','#ffb347')}}}
 function drawGeyser(g){const c=ctx,pulse=0.5+0.5*Math.sin(T*4+g.x);c.fillStyle='#2a1210';c.beginPath();c.ellipse(g.x,g.y+2,18,7,0,0,7);c.fill();
   c.fillStyle='rgba(255,'+Math.round(90+pulse*80)+',30,'+(g.cd===1?0.9:0.55)+')';c.beginPath();c.ellipse(g.x,g.y,9,3.5,0,0,7);c.fill();
+  if(fx2()){c.globalCompositeOperation='lighter';const rr=g.t>0?130:26+pulse*12+(g.cd===1?14:0),gg=c.createRadialGradient(g.x,g.y-(g.t>0?60:0),0,g.x,g.y-(g.t>0?60:0),rr);gg.addColorStop(0,'rgba(255,150,50,'+(g.t>0?0.55:0.35)+')');gg.addColorStop(1,'rgba(255,60,10,0)');c.fillStyle=gg;c.beginPath();c.arc(g.x,g.y-(g.t>0?60:0),rr,0,7);c.fill();c.globalCompositeOperation='source-over'}
   if(g.t>0){const gr=c.createLinearGradient(0,g.y,0,g.y-260);gr.addColorStop(0,'rgba(255,220,90,.85)');gr.addColorStop(1,'rgba(255,80,20,0)');c.fillStyle=gr;c.fillRect(g.x-16,g.y-260,32,260)}
   else label(g.cd===1?'Erupts next turn':'Geyser '+g.cd,g.x,g.y-16,g.cd===1?'#ff5a3c':'#ffb03a',10)}
 
@@ -901,7 +930,7 @@ function fire(){const u=G.cur;if(!u||!u.alive)return;if(!(humanTurn()||G.state==
   G.state='resolve';G.stT=0;
   const ox=u.x+Math.cos(u.aim)*16,oy=u.y-2+Math.sin(u.aim)*16;
   if(d.k==='ball'){const p=Math.max(u.power,d.minP||0.08),v=p*G.vmax*(d.vm||1);const q={type:w,x:ox,y:oy,vx:Math.cos(u.aim)*v,vy:Math.sin(u.aim)*v,t:0,owner:u};
-    if(PD[w].split)q.splitAt=flightTime(Object.assign({},q))*2/3;G.proj.push(q);if(w==='nuke')tone(70,260,1.4,0.14,'sawtooth');else sfx.launch()}
+    if(PD[w].split)q.splitAt=flightTime(Object.assign({},q))*2/3;G.proj.push(q);muzzle(ox,oy,u.aim,w==='howitzer'||w==='nuke'?14:10);if(w==='nuke')tone(70,260,1.4,0.14,'sawtooth');else sfx.launch()}
   else if(w==='shotgun'){hitscan(u,u.aim,25,14,230,SG_RANGE);sfx.shot();G.shotsLeft--;G.returnToAim=G.shotsLeft>0}
   else if(w==='mgun')G.burst={n:10,t:0,u};
   else if(w==='laser')laser(u);
@@ -1028,7 +1057,7 @@ function update(dt){T+=dt;
       if(!dead)for(const b of G.barrels)if(!b.boom&&Math.abs(b.x-e.x)<10&&Math.abs(b.y-e.y)<13){b.boom=true;b.fuse=0.4;dead=true;break}
       if(!dead&&solid(e.x,e.y)){if(G.L.wood&&G.L.wood(mat[Math.floor(e.y)*W+Math.floor(e.x)])){if(Math.random()<0.6)carve(e.x,e.y,9)}else if(Math.random()<0.25)carve(e.x,e.y,5);dead=true}}
     if(dead)G.embers.splice(i,1)}
-  for(let i=G.proj.length-1;i>=0;i--){const p=G.proj[i],r=stepProj(p,dt,false);
+  for(let i=G.proj.length-1;i>=0;i--){const p=G.proj[i],r=stepProj(p,dt,false);if(G.L.liq&&!p.wet&&p.y>=(G.L.liqY||G.L.deathY)-4){p.wet=1;ripple(p.x)}
     if(p.type==='bazooka'||p.type==='howitzer'||p.type==='nuke'||p.type==='cluster')G.parts.push({k:G.L.under?'bubble':'smoke',x:p.x,y:p.y,vx:0,vy:-10,life:0.6,max:0.6,r:p.type==='nuke'?7:4});
     if(r==='split')airburst(p);else if(r==='boom'){G.proj.splice(i,1);detonate(p)}else if(r==='gone')G.proj.splice(i,1)}
   stepBarrels(dt);stepGeysers(dt);
@@ -1116,7 +1145,13 @@ function drawBG(){ctx.setTransform(dpr,0,0,dpr,0,0);const l=G.L.id;let gr=ctx.cr
     ctx.fillStyle='rgba(150,220,70,.5)';for(let i=0;i<14;i++){const b=G.bub[i];b.y+=b.s*0.0009;if(b.y>1.02)b.y=-0.02;ctx.fillRect(b.x*vw,b.y*vh,1.5,6)}}
   if(l==='hell'){ctx.strokeStyle='rgba(20,8,8,.75)';ctx.lineWidth=2.5;for(let i=0;i<5;i++){const x0=((i*vw/4.4+60-cam.x*cam.s*0.12)%vw+vw)%vw,len=vh*(0.18+hs(i,9)*0.25),sw=Math.sin(T*0.7+i)*6;for(let y=0;y<len;y+=11){ctx.beginPath();ctx.ellipse(x0+sw*y/len,y,3,5.5,0,0,7);ctx.stroke()}}}
   if(l==='cinder'||l==='hell'){for(const b of G.bub){b.y-=b.s*0.0008;if(b.y<-0.02)b.y=1.02;ctx.fillStyle='rgba(255,'+Math.round(120+b.r*30)+',50,'+(0.35+0.4*Math.sin(T*3+b.s))+')';ctx.fillRect(b.x*vw+Math.sin(T+b.s)*8,b.y*vh,b.r,b.r)}}
-  for(const b of bgL){ctx.setTransform(dpr*cam.s,0,0,dpr*cam.s,dpr*(vw/2-cam.x*cam.s*b.p),dpr*(vh/2-cam.y*cam.s));ctx.fillStyle=b.col;ctx.fill(b.path)}}
+  const f2=fx2(),lk=LOOK[l];
+  /* Haze (ROADMAP 2.3) sits between background layers, never over the nearest one, and only covers the lower part of the screen
+     where it is visible: a full-screen fill per layer cost several ms a frame on software rendering. */
+  let lastBg=-1;for(let i=0;i<bgL.length;i++)if(!bgL[i].add)lastBg=i;
+  for(let bi=0;bi<bgL.length;bi++){const b=bgL[bi];if(b.far&&!f2)continue;ctx.setTransform(dpr*cam.s,0,0,dpr*cam.s,dpr*(vw/2-cam.x*cam.s*b.p),dpr*(vh/2-cam.y*cam.s));ctx.fillStyle=b.col;
+    if(f2&&b.add){ctx.globalCompositeOperation='lighter';ctx.fill(b.path);ctx.globalCompositeOperation='source-over';continue}ctx.fill(b.path);
+    if(f2&&lk&&bi<lastBg){ctx.setTransform(dpr,0,0,dpr,0,0);const h=lk.haze,y0=vh*0.3,g=ctx.createLinearGradient(0,y0,0,vh);g.addColorStop(0,'rgba('+h+',0)');g.addColorStop(1,'rgba('+h+','+(b.far?0.45:0.25)+')');ctx.fillStyle=g;ctx.fillRect(0,y0,vw,vh-y0)}}}
 
 /* Critter drawings are cached per team, helmet and facing (ROADMAP 1.6): the body layer goes under the eyes and the helmet
    layer over them, each drawn once at 4x so they stay crisp when zoomed. Only eyes, feet and effects are drawn live. */
@@ -1227,14 +1262,22 @@ function drawCrate(cr){const c=ctx;c.save();c.translate(cr.x,cr.y);
   c.fillStyle='#9a6b34';c.fillRect(-10,-10,20,20);c.strokeStyle='#4f3415';c.lineWidth=2;c.strokeRect(-10,-10,20,20);c.beginPath();c.moveTo(-10,-10);c.lineTo(10,10);c.stroke();
   c.fillStyle='#ffd23f';c.fillRect(-10,-2,20,4);c.restore()}
 
-function drawLiq(){const q=G.L.liq,wy=G.L.liqY||G.L.deathY,wv=x=>wy-4+Math.sin(x*q.f+T*q.s)*q.a,bot=G.L.liqBehind?H:H+2000;ctx.fillStyle=q.fill;ctx.beginPath();ctx.moveTo(-2000,bot);for(let x=-2000;x<=W+2000;x+=40)ctx.lineTo(x,wv(x));ctx.lineTo(W+2000,bot);ctx.closePath();ctx.fill();
-  ctx.strokeStyle=q.top;ctx.lineWidth=q.lw;ctx.beginPath();for(let x=-2000;x<=W+2000;x+=40)ctx.lineTo(x,wv(x));ctx.stroke()}
+function drawLiq(){const q=G.L.liq,wy=G.L.liqY||G.L.deathY,wv=x=>wy-4+Math.sin(x*q.f+T*q.s)*q.a,bot=G.L.liqBehind?H:H+2000,f2=fx2(),lk=LOOK[G.L.id]||{};
+  if(f2&&lk.lava){ctx.globalCompositeOperation='lighter';const g=ctx.createLinearGradient(0,wy-170,0,wy);g.addColorStop(0,'rgba(255,90,20,0)');g.addColorStop(1,'rgba(255,120,40,'+(0.3+0.08*Math.sin(T*1.7))+')');ctx.fillStyle=g;ctx.fillRect(-2000,wy-170,W+4000,170);ctx.globalCompositeOperation='source-over'}
+  ctx.fillStyle=q.fill;ctx.beginPath();ctx.moveTo(-2000,bot);for(let x=-2000;x<=W+2000;x+=40)ctx.lineTo(x,wv(x));ctx.lineTo(W+2000,bot);ctx.closePath();ctx.fill();
+  ctx.strokeStyle=q.top;ctx.lineWidth=q.lw;ctx.beginPath();for(let x=-2000;x<=W+2000;x+=40)ctx.lineTo(x,wv(x));ctx.stroke();
+  if(!f2||lk.dry)return;
+  const xa=Math.max(-200,Math.floor((cam.x-vw/2/cam.s)/26)*26),xb=Math.min(W+200,cam.x+vw/2/cam.s);ctx.fillStyle=q.top;
+  for(let x=xa;x<=xb;x+=26){const sh=Math.sin(T*2.1+x*0.37)+Math.sin(T*1.3+x*0.11);if(sh<0.9)continue;ctx.globalAlpha=Math.min(1,(sh-0.9)*0.7);ctx.fillRect(x+(x*7%11),wv(x)+7+(x*13%17),10+(x%9),1.6)}
+  ctx.globalAlpha=1;
+  for(let x=Math.max(0,xa);x<Math.min(W-3,xb);x+=3){const y=Math.round(wy-3);if(solid(x,y)!==solid(x+3,y)){const p=0.5+0.5*Math.sin(T*3+x);ctx.globalAlpha=0.55+0.35*p;for(let k=0;k<3;k++){ctx.beginPath();ctx.arc(x+(k-1)*5,wv(x)+1-(k%2)*2,2.5+p*2+(k%2),0,7);ctx.fill()}ctx.globalAlpha=1}}
+  G.ripples=G.ripples.filter(r=>T-r.t<1.4);ctx.strokeStyle=q.top;for(const r of G.ripples){const a=T-r.t,y=wv(r.x);for(const o of[0,0.25]){const k=a-o;if(k<0)continue;const rad=8+k*70;ctx.globalAlpha=Math.max(0,1-k/1.2)*0.8;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(r.x,y,rad,rad*0.16,0,0,7);ctx.stroke()}}ctx.globalAlpha=1}
 function render(){drawBG();const sx=G.shake?R(-G.shake,G.shake):0,sy=G.shake?R(-G.shake,G.shake):0;
   ctx.setTransform(dpr*cam.s,0,0,dpr*cam.s,dpr*(vw/2-cam.x*cam.s+sx),dpr*(vh/2-cam.y*cam.s+sy));
   const x0=cam.x-vw/2/cam.s,y0=cam.y-vh/2/cam.s,ax=Math.max(0,Math.floor(x0)),ay=Math.max(0,Math.floor(y0)),bx=Math.min(W,Math.ceil(x0+vw/cam.s)+1),by=Math.min(H,Math.ceil(y0+vh/cam.s)+1);
   if(G.L.liqBehind)drawLiq();
   if(SHADE&&hiFx()&&bx>ax&&by>ay){ctx.globalAlpha=0.2;ctx.drawImage(scv,ax,ay,bx-ax,by-ay,ax-LX*24,ay+15,bx-ax,by-ay);ctx.globalAlpha=1}
-  if(bx>ax&&by>ay)ctx.drawImage(tcv,ax,ay,bx-ax,by-ay,ax,ay,bx-ax,by-ay);
+  if(bx>ax&&by>ay){if(fx2()&&cam.s*dpr>=2.2)drawTerrainDetail(ax,ay,bx,by,sx,sy);else ctx.drawImage(tcv,ax,ay,bx-ax,by-ay,ax,ay,bx-ax,by-ay)}
   if(G.L.fog&&G.mode==='play')drawFog();
   if(G.mode==='play')for(const z of G.fallout){const g=ctx.createRadialGradient(z.x,z.y,0,z.x,z.y,z.r);g.addColorStop(0,'rgba(150,255,60,.20)');g.addColorStop(0.8,'rgba(150,255,60,.10)');g.addColorStop(1,'rgba(150,255,60,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(z.x,z.y,z.r,0,7);ctx.fill();
     ctx.strokeStyle='rgba(180,255,90,'+(0.35+0.2*Math.sin(T*3))+')';ctx.lineWidth=2/cam.s;ctx.setLineDash([10/cam.s,8/cam.s]);ctx.stroke();ctx.setLineDash([])}
@@ -1251,13 +1294,15 @@ function render(){drawBG();const sx=G.shake?R(-G.shake,G.shake):0,sy=G.shake?R(-
   for(const p of G.parts){const a=p.life/p.max;
     if(p.k==='fire'){if(hq){const rr=p.r*(1.9-a*0.5),aa=Math.min(1,a*1.5),g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,rr);g.addColorStop(0,'rgba(255,248,200,'+aa+')');g.addColorStop(0.55,'rgba(255,'+Math.round(110+a*100)+',30,'+aa*0.95+')');g.addColorStop(1,'rgba(220,50,10,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y,rr,0,7);ctx.fill()}
       else{ctx.fillStyle='rgba(255,'+Math.round(140+a*100)+',60,'+a+')';ctx.beginPath();ctx.arc(p.x,p.y,p.r*(1.4-a*0.4),0,7);ctx.fill()}}
+    else if(p.k==='muzzle'){ctx.globalCompositeOperation='lighter';const g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r*2.4);g.addColorStop(0,'rgba(255,240,190,'+a+')');g.addColorStop(1,'rgba(255,150,40,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y,p.r*2.4,0,7);ctx.fill();
+      ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.a);ctx.fillStyle='rgba(255,250,220,'+a+')';ctx.beginPath();ctx.moveTo(0,-p.r*0.35);ctx.lineTo(p.r*2.2,0);ctx.lineTo(0,p.r*0.35);ctx.closePath();ctx.fill();ctx.restore();ctx.globalCompositeOperation='source-over'}
     else if(p.k==='glow'){ctx.globalCompositeOperation='lighter';const g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r);g.addColorStop(0,'rgba(255,220,150,'+a*0.75+')');g.addColorStop(0.5,'rgba(255,140,60,'+a*0.3+')');g.addColorStop(1,'rgba(255,90,30,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill();ctx.globalCompositeOperation='source-over'}
     else if(p.k==='smoke'){const c0=hq?Math.round(60+(1-a)*50):70;ctx.fillStyle='rgba('+c0+','+c0+','+(c0+8)+','+(hq?Math.min(1,a*1.6)*0.38:a*0.45)+')';ctx.beginPath();ctx.arc(p.x,p.y,p.r*(2-a),0,7);ctx.fill()}
     else if(p.k==='bubble'){ctx.strokeStyle='rgba(210,245,255,'+a*0.8+')';ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(p.x,p.y,p.r*0.5*(2-a),0,7);ctx.stroke()}
     else if(p.k==='ring'){ctx.strokeStyle='rgba(255,255,230,'+a+')';ctx.lineWidth=4*a;ctx.beginPath();ctx.arc(p.x,p.y,p.r*(1.6-a*0.8),0,7);ctx.stroke();if(hq){ctx.strokeStyle='rgba(255,255,255,'+a*0.35+')';ctx.lineWidth=10*a;ctx.beginPath();ctx.arc(p.x,p.y,p.r*(1.9-a*0.9),0,7);ctx.stroke()}}
     else{ctx.fillStyle=p.c;ctx.globalAlpha=Math.min(1,a*2);ctx.fillRect(p.x-p.r/2,p.y-p.r/2,p.r,p.r);ctx.globalAlpha=1}}
   for(const t of G.tracers){ctx.strokeStyle='rgba(255,230,140,'+(t.life/0.15)+')';ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(t.x1,t.y1);ctx.lineTo(t.x2,t.y2);ctx.stroke()}
-  for(const b of G.beams){const a=b.life/0.5;ctx.lineCap='round';ctx.strokeStyle='rgba(255,40,80,'+(a*0.5)+')';ctx.lineWidth=12*a+2;ctx.beginPath();ctx.moveTo(b.x1,b.y1);ctx.lineTo(b.x2,b.y2);ctx.stroke();ctx.strokeStyle='rgba(255,230,240,'+a+')';ctx.lineWidth=2.5;ctx.stroke();ctx.lineCap='butt'}
+  for(const b of G.beams){const a=b.life/0.5;ctx.lineCap='round';ctx.strokeStyle='rgba(255,40,80,'+(a*0.5)+')';ctx.lineWidth=12*a+2;ctx.beginPath();ctx.moveTo(b.x1,b.y1);ctx.lineTo(b.x2,b.y2);ctx.stroke();ctx.strokeStyle='rgba(255,230,240,'+a+')';ctx.lineWidth=2.5;ctx.stroke();if(fx2()){ctx.globalCompositeOperation='lighter';ctx.strokeStyle='rgba(255,50,110,'+a*0.3+')';ctx.lineWidth=34*a+6;ctx.stroke();ctx.globalCompositeOperation='source-over'}ctx.lineCap='butt'}
   if(G.L.liq&&!G.L.liqBehind)drawLiq();
   if(G.L.under){const g=ctx.createLinearGradient(0,H-160,0,H+40);g.addColorStop(0,'rgba(1,12,24,0)');g.addColorStop(1,'rgba(1,12,24,1)');ctx.fillStyle=g;ctx.fillRect(-2000,H-160,W+4000,2200)}
   const fs=Math.max(12,14/Math.max(cam.s,0.6));ctx.textAlign='center';ctx.font='900 '+fs+'px Nunito,sans-serif';
@@ -1265,6 +1310,8 @@ function render(){drawBG();const sx=G.shake?R(-G.shake,G.shake):0,sy=G.shake?R(-
   ctx.setTransform(dpr,0,0,dpr,0,0);
   if(G.L.under){ctx.fillStyle='rgba(0,70,130,.10)';ctx.fillRect(0,0,vw,vh)}
   if(G.storm){ctx.fillStyle='rgba(196,110,60,.22)';ctx.fillRect(0,0,vw,vh);ctx.fillStyle='rgba(240,170,120,.55)';const dir=Math.sign(G.wind)||1;for(const b of G.bub){b.x=((b.x+dir*b.s*0.00045)%1+1)%1;ctx.fillRect(b.x*vw,b.y*vh+Math.sin(T*3+b.s)*6,b.r*9,b.r*0.7)}}
+  if(fx2()){const lk=LOOK[G.L.id];if(lk){const g=lk.grade;ctx.globalCompositeOperation='soft-light';ctx.fillStyle='rgba('+g[0]+','+g[1]+','+g[2]+','+Math.min(1,g[3]*1.6)+')';ctx.fillRect(0,0,vw,vh);ctx.globalCompositeOperation='source-over';
+    const vg=ctx.createRadialGradient(vw/2,vh/2,Math.min(vw,vh)*0.45,vw/2,vh/2,Math.hypot(vw,vh)*0.62);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,'+lk.vig+')');ctx.fillStyle=vg;ctx.fillRect(0,0,vw,vh)}}
   if(G.flash>0){ctx.fillStyle='rgba(255,252,235,'+Math.min(1,G.flash)+')';ctx.fillRect(0,0,vw,vh)}}
 
 /* ---------- HUD ---------- */

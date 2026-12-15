@@ -32,11 +32,11 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` droppe
 
 | # | Item | Status | Notes |
 |---|------|--------|-------|
-| 2.1 | Colour tint per map and soft darkening at the screen edges | `[ ]` | |
-| 2.2 | Glows: lava, lasers, fire geysers, lit windows, muzzle flash | `[ ]` | |
-| 2.3 | Background layers fade into haze with distance; richer backgrounds | `[ ]` | |
-| 2.4 | Water and liquids: shimmer, shoreline foam, ripples where things land | `[ ]` | |
-| 2.5 | Sharper close zoom: detail texture at screen resolution, or rebuilding only the area on screen at a higher resolution | `[ ]` | Doubling the 2000×1000 terrain image would cost about 32 MB, too risky on older phones |
+| 2.1 | Colour tint per map and soft darkening at the screen edges | `[~]` | Per-map `LOOK` table (tint colour, vignette strength, haze colour). Prototype on Peaks, Cinder, Hell and Skyline |
+| 2.2 | Glows: lava, lasers, fire geysers, lit windows, muzzle flash | `[~]` | Muzzle flash applies on prototype maps; Skyline windows get a halo |
+| 2.3 | Background layers fade into haze with distance; richer backgrounds | `[~]` | Extra far ridge per map (not Skyline, Pirate Cove, Beach or Theme Park); haze between layers |
+| 2.4 | Water and liquids: shimmer, shoreline foam, ripples where things land | `[~]` | Ripples on shots and on critters falling in; lava gets a glow band instead of foam |
+| 2.5 | Sharper close zoom: detail texture at screen resolution, or rebuilding only the area on screen at a higher resolution | `[~]` | Doubling the 2000×1000 terrain image would cost about 32 MB, too risky on older phones. Chosen: a grain texture drawn at screen resolution when zoomed in past about 2.2× device pixels |
 
 ## Phase 3: optional, larger investment
 
@@ -50,3 +50,4 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` droppe
 - 2026-12-14: Roadmap created. Phase 1 prototype started.
 - 2026-12-14: Phase 1 prototype complete (1.1–1.6). Terrain shading is on for Frostfang Peaks only, pending sign-off. Explosions and critter animation apply to every map. Added the Graphics High/Low setting and the `#fps` readout. All mechanic tests and CPU-vs-CPU soak runs pass, with shading forced on every map.
 - 2026-12-14: Phase 1 complete. Terrain shading rolled out to all 17 maps, with the light direction set per map (Sunset Beach is lit from the left) and the drop shadow cast away from the light. Mechanic tests, perf checks and CPU-vs-CPU soak runs pass. Next up: Phase 2.
+- 2026-12-15: Phase 2 prototype complete (2.1–2.5), on Frostfang Peaks, Mount Cinder, Hell and Skyline only, pending sign-off. Preview every map with `#fx2all` in the URL; `#nofx2` turns Phase 2 off for comparison. All of it is off on the Low graphics setting. Headless frame time rises from about 16.5 to 19.3 ms with Phase 2 forced on every map. Mechanic tests and CPU-vs-CPU soak runs pass.
