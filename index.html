@@ -780,9 +780,12 @@ function matAt(x,y){x=Math.floor(x);for(let k=0;k<4;k++){const yy=Math.floor(y)+
 function gY(x,y){for(let yy=Math.floor(y)-14;yy<y+40;yy++)if(solid(x,yy))return yy;return y+40}
 /* Ice Planet: grounded critters on ice keep a sliding speed (u.sv) after landing, gain speed down slopes steeper than
    about 23 degrees, and lose it slowly to friction; sliding off an edge turns the slide back into a fall. */
-function slide(u,dt){if(matAt(u.x,u.y+UR+1)!==G.L.ice){u.sv=0;return}
+function slide(u,dt){if(matAt(u.x,u.y+UR+1)!==G.L.ice){u.sv=0;u.srev=0;return}
   const dl=gY(u.x-7,u.y),dr=gY(u.x+7,u.y),dd=dr-dl;if(Math.abs(dd)>6)u.sv=(u.sv||0)+Math.sign(dd)*G.L.g*0.55*Math.min(1,Math.abs(dd)/14)*dt;
-  if(!u.sv)return;u.sv=clamp(u.sv*Math.exp(-0.9*dt)-Math.sign(u.sv)*12*dt,-420,420);if(Math.abs(u.sv)<8&&Math.abs(dd)<=6){u.sv=0;return}
+  if(!u.sv){u.srev=0;return}u.sv=clamp(u.sv*Math.exp(-0.9*dt)-Math.sign(u.sv)*12*dt,-420,420);if(Math.abs(u.sv)<8&&Math.abs(dd)<=6){u.sv=0;u.srev=0;return}
+  /* In a narrow V-shaped dip the slope pushes a critter back and forth without ever settling, which stalled the turn
+     (found by the soak test). Count changes of direction and let it come to rest after the third. */
+  if(u.svp&&Math.sign(u.sv)!==Math.sign(u.svp)){u.srev=(u.srev||0)+1;if(u.srev>=3){u.sv=0;u.svp=0;u.srev=0;return}}u.svp=u.sv;
   u.sacc=(u.sacc||0)+Math.abs(u.sv)*dt;const dir=Math.sign(u.sv);while(u.sacc>=1){u.sacc--;const ox=u.x,oy=u.y;stepPx(u,dir);if(u.x===ox&&u.y===oy){u.sv=0;u.sacc=0;break}}}
 function stepUnit(u,dt){if(!u.alive)return;
   if(u.ground){if(solid(u.x,u.y+UR+1)||solid(u.x-4,u.y+UR+1)||solid(u.x+4,u.y+UR+1)){if(G.L.ice)slide(u,dt);return}u.ground=false;if(u.sv){u.vx=u.sv;u.sv=0}}
@@ -795,7 +798,7 @@ function stepUnit(u,dt){if(!u.alive)return;
       if(bm&&imp>110){u.vy=-imp*0.86;u.vx*=0.9;tone(180,520,0.18,0.07,'sine');break}
       const svx=u.vx;u.vy=0;u.vx=0;u.ground=true;if(imp>110)u.land={t:T,a:Math.min(0.3,imp/2000)};
       for(let k=0;k<24&&solid(u.x,u.y+UR);k++)u.y--;
-      if(G.L.ice&&matAt(u.x,u.y+UR+1)===G.L.ice)u.sv=svx*0.9;
+      if(G.L.ice&&matAt(u.x,u.y+UR+1)===G.L.ice){u.sv=svx*0.9;u.srev=0;u.svp=0}
       if(imp>G.fallV&&!bm)damage(u,Math.round((imp-G.fallV)/(10*G.kb)*(G.L.fallMul||1)));break}
     else if(u.vy<0&&solid(u.x,ny-UR))u.vy=0;else u.y=ny}
   if(u.y>G.L.deathY||u.x<-40||u.x>W+40)lose(u)}
@@ -1066,6 +1069,8 @@ function update(dt){T+=dt;
   stepBarrels(dt);stepGeysers(dt);
   for(const v of G.units){stepUnit(v,dt);if(v.alive&&v.burn>0&&Math.random()<0.3)G.parts.push({k:'fire',x:v.x+R(-6,6),y:v.y-R(0,8),vx:R(-10,10),vy:-40,life:0.4,max:0.4,r:R(3,5)})}
   stepCrates(dt);
+  /* Backstop: if things have not settled after 6 s, stop any ice sliding so a turn can never stall on it. */
+  if(G.state==='resolve'){G.resT=(G.resT||0)+dt;if(G.resT>6)for(const v of G.units)v.sv=0}else G.resT=0;
   if(G.state==='resolve'){if(stable()){G.stT+=dt;if(G.stT>0.7){
       const dying=G.units.filter(v=>v.alive&&v.hp<=0);
       if(dying.length){G.stT=0;for(const v of dying){v.alive=false;G.graves.push({x:v.x,y:v.y,team:v.team});floatText(v.x,v.y-30,v.name+' is out','#fff');explode(v.x,v.y,22,14)}}

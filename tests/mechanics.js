@@ -4,7 +4,7 @@ const { open, check, summary, startMap } = require('./lib');
 
 (async () => {
   console.log('Mechanics');
-  const { browser, page, errors } = await open('');
+  const { browser, page, errors } = await open(',fastcpu');
 
   /* Fog (Haunted Graveyard): an enemy is visible exactly when one of your squad is within 380 px, and a hit reveals it. */
   let hidden = 0, total = 0, mismatch = 0, rev = null;
@@ -48,6 +48,22 @@ const { open, check, summary, startMap } = require('./lib');
     u.x = best.x; u.y = best.y - 480; u.vx = 0; u.vy = 0; u.ground = false; const hp = u.hp;
     for (let i = 0; i < 600 && !u.ground && u.alive; i++) __cc.tick(1 / 60); return hp - u.hp; });
   check(dmg >= 40, 'canyon: long falls hurt more', dmg);
+
+  /* Ice Planet: a critter sliding in a narrow dip used to rock back and forth forever and stall the turn.
+     Play the opening turns of several games and make sure no turn waits more than 20 s. */
+  let worstIce = 0;
+  for (let k = 0; k < 8; k++) {
+    await page.evaluate(() => { __cc.G.autoAll = true; __cc.startGame(__cc.LV.findIndex(l => l.id === 'ice')); });
+    let last = -1, same = 0;
+    for (let t = 0; t < 60; t++) {
+      const s = await page.evaluate(() => { __cc.tick(1); return [__cc.G.state, __cc.G.turns]; });
+      if (s[0] === 'over') break;
+      if (s[1] === last) { same++; worstIce = Math.max(worstIce, same); } else { same = 0; last = s[1]; }
+      if (same > 20) break;
+    }
+  }
+  check(worstIce <= 20, 'ice: sliding never stalls a turn', 'longest turn ' + worstIce + 's');
+  await page.evaluate(() => { __cc.G.autoAll = false; });
 
   check(errors.length === 0, 'no script errors', errors);
   await browser.close();
