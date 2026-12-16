@@ -1,0 +1,26 @@
+# Runs the automated checks (tests/) on every push and pull request.
+# They play every battleground in headless Chromium: smoke test, map mechanics and CPU-vs-CPU soak games.
+name: Tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - name: Keep map screenshots for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: map-screenshots
+          path: tests/out/
+          if-no-files-found: ignore

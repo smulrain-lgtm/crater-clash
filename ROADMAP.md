@@ -1,22 +1,34 @@
-# Crater Clash graphics roadmap
+# Crater Clash roadmap
 
-The aim is to raise visual quality while keeping the game a single static file that runs smoothly on an iPhone. Most improvements are worked out once, when a map is built, so they cost little or nothing per frame.
+Tracks planned and completed work on Crater Clash. Phases 1–3 (graphics) are complete. Phases 4–7 cover engineering, accessibility, further polish and gameplay. The game stays a single static file with no build step that runs smoothly on an iPhone.
 
 Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` dropped
 
 ## Ground rules
 
-- No build step, no external assets beyond the existing Google Fonts link.
+- No build step for the game, and no external assets beyond the existing Google Fonts link. The automated checks may use development tools (Node and Playwright); the game never does.
 - Frame budget: well under 16 ms per frame (60 fps) on the oldest supported iPhone.
-- Every phase keeps the automated checks green: overview screenshots, mechanic tests and CPU-vs-CPU soak runs.
-- New looks are prototyped on **Frostfang Peaks** first, with before-and-after screenshots, and rolled out to all 17 maps only after sign-off.
+- `npm test` must pass before a change is pushed, and GitHub runs it again on every push (see Phase 4).
+- **On-device check is the performance gate.** Headless tests run WebGL on a software GPU and cannot measure real frame cost. Any visual or performance change is checked on the target iPhone with `#fps` in the URL, before and after, and the numbers are recorded in the device log below.
+- New looks are prototyped on **Frostfang Peaks** (plus other maps where the effect needs them) first, with before-and-after screenshots, and rolled out to all 17 maps only after sign-off.
 
-## Tooling
+## Device performance log
+
+On-device readings from `#fps`, recorded at each sign-off. Fill in from the target iPhone.
+
+| Date | Change | Map | Without (ms / fps) | With (ms / fps) | Device |
+|------|--------|-----|--------------------|-----------------|--------|
+| 2026-12-14 | Phase 1 terrain shading | Frostfang Peaks | n/a | Reported fine, not measured | Not recorded |
+| 2026-12-15 | Phase 3 WebGL effects pass | Four prototype maps | n/a | Reported fine, not measured | Not recorded |
+
+# Graphics (complete)
+
+## Graphics tooling
 
 - [x] Hidden frame-time readout: add `#fps` to the URL.
 - [x] Graphics setting, High / Low, in the menu. Low turns off the heavier per-frame effects.
 
-## Phase 1: biggest gains, little risk
+## Phase 1: biggest gains, little risk (complete)
 
 | # | Item | Status | Notes |
 |---|------|--------|-------|
@@ -28,7 +40,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` droppe
 | 1.6 | Cached critter and helmet drawings, drawn once and reused | `[x]` | Drawn at 4× resolution so they stay sharp when zoomed in |
 | 1.7 | Sign-off on the Frostfang Peaks prototype, then roll terrain shading out to all 17 maps | `[x]` | Approved after an on-device check that performance was fine. Rolled out on 2026-12-14 |
 
-## Phase 2: atmosphere
+## Phase 2: atmosphere (complete)
 
 | # | Item | Status | Notes |
 |---|------|--------|-------|
@@ -38,12 +50,50 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` droppe
 | 2.4 | Water and liquids: shimmer, shoreline foam, ripples where things land | `[x]` | Ripples on shots and on critters falling in; lava gets a glow band instead of foam |
 | 2.5 | Sharper close zoom: detail texture at screen resolution, or rebuilding only the area on screen at a higher resolution | `[x]` | Doubling the 2000×1000 terrain image would cost about 32 MB, too risky on older phones. Chosen: a grain texture drawn at screen resolution when zoomed in past about 2.2× device pixels |
 
-## Phase 3: optional, larger investment
+## Phase 3: optional, larger investment (complete)
 
 | # | Item | Status | Notes |
 |---|------|--------|-------|
 | 3.1 | Hand-drawn original art for critters, props and backgrounds, embedded in the file | `[-]` | Not pursued. Samples of cartoon ink, painterly, pixel art and an ink-plus-painterly mix were reviewed on 2026-12-15; the current art was kept |
 | 3.2 | WebGL renderer (for example PixiJS): proper lighting, bloom, shaders | `[x]` | Done as a WebGL effects pass, not a rewrite: hand-written, no library. The finished 2D frame is copied into WebGL, which adds bloom, light from blasts and muzzle flashes, heat shimmer over lava and around fire, and shockwave ripples. Per-map strength in `GLK`. On every map since 2026-12-15. Switches itself off if it drops the game below about 40 fps, and falls back to 2D without WebGL or on Low graphics |
+
+# Next phases
+
+## Phase 4: engineering foundations
+
+| # | Item | Status | Notes |
+|---|------|--------|-------|
+| 4.1 | Automated checks kept in the repository | `[~]` | `tests/`: smoke test of all 17 maps (squads placed, blasts, WebGL pass, fallback without WebGL, safety-net notice), map mechanics, offline start, and CPU-vs-CPU soak games stepped faster than real time through `__cc.tick` (with the test-only `#fastcpu` switch). The full suite takes about 3 minutes. Run with `npm install` once, then `npm test`. Map screenshots go to `tests/out/` |
+| 4.2 | Checks run on GitHub on every push and pull request | `[~]` | `.github/workflows/test.yml`; map screenshots kept as a downloadable artifact. Optional follow-up: switch GitHub Pages to publish from a workflow, so the site only updates after the checks pass (a repository settings change) |
+| 4.3 | Works offline from the Home Screen | `[~]` | `sw.js` service worker. The page is fetched network-first with a 3 s timeout, so updates show when online; icons and fonts are served from the store. Bump `VERSION` in `sw.js` to discard old stored copies |
+| 4.4 | Say when the effects pass switches itself off | `[~]` | Note under the Graphics setting when WebGL is missing, fails to start, or the frame-rate safety net trips |
+| 4.5 | Tidy-up: move the per-map `LOOK` and `GLK` settings into each level's definition; retire the `nofx2` comparison switch once no longer needed | `[ ]` | Keeps `index.html` (about 175 KB) manageable as features are added |
+
+## Phase 5: accessibility and comfort
+
+| # | Item | Status | Notes |
+|---|------|--------|-------|
+| 5.1 | Respect the device's Reduce Motion setting for screen shake, heat shimmer, shockwave ripples and flashes | `[ ]` | Today it only affects menu animations |
+| 5.2 | Limit full-screen flashes: cap the nuke flash at about 60% and fade it in | `[ ]` | Photosensitivity. The nuke currently flashes the whole screen white at full strength |
+| 5.3 | Colour-blind safe teams: a shape marker or pattern for each team as well as blue and red | `[ ]` | Red-green colour blindness |
+
+## Phase 6: further polish
+
+| # | Item | Status | Notes |
+|---|------|--------|-------|
+| 6.1 | Steady light sources in the WebGL pass: lava, geysers, lasers and lit windows light their surroundings | `[ ]` | Lighting code already exists; small cost |
+| 6.2 | Weather and particles per map: snow on Frostfang Peaks, ash on Mount Cinder, rain at Pirate Cove, light patterns underwater in Coral Abyss | `[ ]` | |
+| 6.3 | Big-moment camera: brief slow motion and zoom on knockouts, nukes and MOABs | `[ ]` | |
+| 6.4 | Sound design: layered generated sounds instead of simple tones, still with no audio files | `[ ]` | |
+
+## Phase 7: gameplay (candidates, to be prioritised)
+
+| # | Item | Status | Notes |
+|---|------|--------|-------|
+| 7.1 | Two players on one phone, passing it between turns | `[ ]` | |
+| 7.2 | Daily challenge: a fixed map, wind and weapon set each day | `[ ]` | |
+| 7.3 | Stats and achievements: wins, best shots, longest knockback | `[ ]` | |
+| 7.4 | Replay of the last shot | `[ ]` | |
 
 ## Change log
 
@@ -54,3 +104,4 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` droppe
 - 2026-12-15: Phase 2 complete. Approved and rolled out to all 17 maps; `#fx2all` is no longer needed and `#nofx2` still turns it off for comparison. Mechanic tests and CPU-vs-CPU soak runs pass on every map. Phase 3 (hand-drawn art, WebGL) remains optional.
 - 2026-12-15: Phase 3. Art direction reviewed and the current art kept (3.1 not pursued). 3.2 prototype complete as a WebGL effects pass on Frostfang Peaks, Mount Cinder, Hell and Skyline, pending an on-device check and sign-off. `#glall` previews every map, `#nogl` turns it off, `#glforce` skips the frame-rate safety net (testing only). Headless tests emulate the GPU in software, so they cannot measure its real cost; the safety net covers slow devices. Mechanic tests, fallback without WebGL and CPU-vs-CPU soak runs pass.
 - 2026-12-15: Phase 3 complete. WebGL effects pass approved after an on-device check that performance was fine, and rolled out to all 17 maps; `#glall` is no longer needed and `#nogl` still turns it off. Mechanic tests and CPU-vs-CPU soak runs pass on every map with the pass forced on. All roadmap phases are now closed.
+- 2026-12-16: Roadmap widened from graphics to the whole game: Phases 4–7 added, the on-device check made the formal performance gate, and a device performance log started. Phase 4 started: automated checks moved into `tests/` with a GitHub workflow, offline support added, and the effects-off notice added.

@@ -4,9 +4,9 @@ A turn-based artillery game for phones: your squad against a CPU squad across de
 
 Play: https://crater.mulras.uk/
 
-On iPhone, open it in Safari, tap Share, then **Add to Home Screen** to play full screen.
+On iPhone, open it in Safari, tap Share, then **Add to Home Screen** to play full screen. After the first visit it also works offline.
 
-Everything is one static file (`index.html`), so there is no build step.
+The game is one static file (`index.html`), so there is no build step. `sw.js` keeps a copy on the device for offline play.
 
 Winning a battleground unlocks the next one. Add `#unlockall` to the URL to open every map for that visit.
 
@@ -23,7 +23,7 @@ All of the graphics are drawn in code inside `index.html`: there are no image fi
 ### Settings and fallbacks
 
 - **Graphics: High / Low** in the menu. Low turns off the heavier effects, including all of the atmosphere and WebGL effects, for older phones.
-- If WebGL is unavailable, or the effects pass drops the game below about 40 fps, it switches itself off for the session and the normal picture is used instead.
+- If WebGL is unavailable, or the effects pass drops the game below about 40 fps, it switches itself off for the session and the normal picture is used instead. A note under the Graphics setting says why.
 
 ### URL switches
 
@@ -37,3 +37,22 @@ Add these after `#` in the address, separated by commas (for example `#unlockall
 | `glforce` | Keeps the WebGL effects on even on a slow device (testing only) |
 
 The graphics roadmap, with what was done and why, is in [ROADMAP.md](ROADMAP.md).
+
+## Automated checks
+
+The `tests/` folder plays every battleground in headless Chromium:
+
+- **Smoke test:** all 17 maps build, place both squads and survive blasts with the WebGL effects on. Also checks the fallback without WebGL and the slow-device safety net. Saves a screenshot of each map to `tests/out/`.
+- **Mechanics:** fog of war, Pirate Cove's ships and burning wood, Moon gravity and Desert Canyon fall damage.
+- **Offline:** the game starts and plays with the network cut.
+- **Soak:** the CPU plays both squads to the end on every map, stepped faster than real time. The whole suite takes about 3 minutes.
+
+Run them with Node 18 or later:
+
+```bash
+npm install
+npx playwright install chromium   # first time only
+npm test
+```
+
+GitHub runs the same checks on every push (`.github/workflows/test.yml`). Headless tests run WebGL on a software GPU, so they cannot measure real performance: check that on a phone with `#fps`.

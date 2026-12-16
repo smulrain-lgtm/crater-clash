@@ -95,6 +95,7 @@ h1 span{display:block;color:#fff;text-shadow:0 4px 0 #1f4fa8,0 8px 18px rgba(0,0
 .card em{position:absolute;top:6px;right:6px;font-style:normal;font-size:11px;font-weight:900;background:#2fbf71;color:#04210f;border-radius:20px;padding:2px 8px}
 .opts{display:flex;flex-wrap:wrap;gap:10px 20px;margin-top:14px;align-items:center}
 .opt{display:flex;gap:10px;align-items:center;font-weight:800;font-size:14px}
+.gnote{margin:8px auto 0;max-width:420px;font-size:12px;font-weight:700;opacity:.75;text-align:center}
 .seg{display:flex;background:rgba(255,255,255,.08);border-radius:12px;padding:3px;border:1px solid var(--line)}
 .seg button{border:0;background:none;border-radius:9px;padding:0 12px;min-height:38px;min-width:44px;font-weight:800;font-size:14px}
 .seg button.on{background:#fff;color:#0b1020}
@@ -162,6 +163,7 @@ h1 span{display:block;color:#fff;text-shadow:0 4px 0 #1f4fa8,0 8px 18px rgba(0,0
         <div class="opt">Sound<div class="seg" id="segSound"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
         <div class="opt">Graphics<div class="seg" id="segGfx"><button data-v="1">High</button><button data-v="0">Low</button></div></div>
       </div>
+      <p id="gfxNote" class="gnote" hidden></p>
       <button class="big" id="go">Battle</button>
     </div>
   </div>
@@ -957,7 +959,7 @@ function nextTurn(){G.team=1-G.team;const list=G.units.filter(u=>u.team===G.team
   if(G.team===0&&G.round===5)sub='MOAB and crate nukes unlocked';
   if(!isCpu(G.team)){G.state='aim';setWeapon(canUse(G.team,G.hw)?G.hw:'bazooka');if(WD[G.weapon].k==='target')G.overview=true;
     banner(G.first?'Your turn':G.cur.name+"'s turn",G.first?'Drag to aim, then tap Fire':sub);G.first=false}
-  else{G.state='think';setWeapon('bazooka');banner('CPU: '+G.cur.name,sub);const tok=G.turns;setTimeout(()=>{if(G.turns===tok&&G.state==='think')cpuStart()},700)}}
+  else{G.state='think';setWeapon('bazooka');banner('CPU: '+G.cur.name,sub);const tok=G.turns;setTimeout(()=>{if(G.turns===tok&&G.state==='think')cpuStart()},/fastcpu/.test(location.hash)?0:700)}}
 function endTurn(){const al=[0,1].map(t=>G.units.some(u=>u.team===t&&u.alive));
   if(!al[0]||!al[1]){finish(al[0]&&!al[1]?'win':!al[0]&&al[1]?'lose':'draw');return}
   if(!G.statusDone){G.statusDone=true;if(applyStatus(1-G.team)){G.state='resolve';G.stT=0.2;return}}
@@ -1328,10 +1330,12 @@ const GLK={peaks:{th:.8,bl:.4,li:0.4},beach:{th:.8,bl:.4,li:0.4},park:{th:.8,bl:
   jungle:{th:.72,bl:.5,li:0.6},scrap:{th:.72,bl:.5,li:0.6},ice:{th:.72,bl:.5,li:0.55},cinder:{th:.55,bl:.75,li:1},hell:{th:.55,bl:.75,li:1},sky:{th:.45,bl:1,li:1},
   moon:{th:.6,bl:.7,li:1},grave:{th:.55,bl:.8,li:1},abyss:{th:.55,bl:.75,li:1},station:{th:.55,bl:.8,li:1},sewer:{th:.55,bl:.75,li:1}};
 let GX=null;
+/* Tells the player, under the Graphics setting, when the effects pass is off for a reason other than their choice (ROADMAP 4.4). */
+function gfxNote(t){const n=$('#gfxNote');if(n){n.textContent=t;n.hidden=!t}}
 const glWant=()=>hiFx()&&!!G.L&&!/nogl/.test(location.hash)&&!(GX&&GX.dead);
 function glInit(){GX={ok:false,vis:false,c:$('#gl')};const c=GX.c;let gl=null;
   try{gl=c.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false,premultipliedAlpha:false,preserveDrawingBuffer:false})}catch(e){}
-  if(!gl){GX.dead=true;return}
+  if(!gl){GX.dead=true;gfxNote('Bloom and lighting effects are off: this browser has no WebGL.');return}
   c.addEventListener('webglcontextlost',e=>{e.preventDefault();GX.ok=false;c.style.display='none';GX.vis=false},false);
   c.addEventListener('webglcontextrestored',()=>{GX=null},false);
   const VS='attribute vec2 p;varying vec2 v;void main(){v=p*0.5+0.5;gl_Position=vec4(p,0.,1.);}';
@@ -1355,7 +1359,7 @@ function glInit(){GX={ok:false,vis:false,c:$('#gl')};const c=GX.c;let gl=null;
   const prog=fs=>{const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,VS));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));gl.bindAttribLocation(p,0,'p');gl.linkProgram(p);
     if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));const u={},n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);
     for(let i=0;i<n;i++){const a=gl.getActiveUniform(p,i),k=a.name.replace(/\[0\]$/,'');u[k]=gl.getUniformLocation(p,k)}return{p,u}};
-  try{GX.pB=prog(BRIGHT);GX.pL=prog(BLUR);GX.pC=prog(COMP)}catch(e){console.warn('WebGL effects off:',e.message);GX.dead=true;return}
+  try{GX.pB=prog(BRIGHT);GX.pL=prog(BLUR);GX.pC=prog(COMP)}catch(e){console.warn('WebGL effects off:',e.message);GX.dead=true;gfxNote('Bloom and lighting effects are off: WebGL failed to start on this device.');return}
   const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
   const tex=()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
@@ -1376,7 +1380,7 @@ function glPost(){
   /* Safety net: time 90 frames after a short warm-up. If the pass drags the game below about 40 fps on this device,
      switch it off for the rest of the session and fall back to the plain 2D picture. #glforce skips the check (testing). */
   const pn=performance.now();if(!GX.checked&&!/glforce/.test(location.hash)){if(GX.pt){GX.pn=(GX.pn||0)+1;if(GX.pn>30){GX.ps=(GX.ps||0)+(pn-GX.pt);
-    if(GX.pn>=120){GX.checked=true;if(GX.ps/90>25){GX.dead=true;GX.c.style.display='none';GX.vis=false;console.info('WebGL effects switched off: '+(GX.ps/90).toFixed(1)+' ms per frame');return}}}}GX.pt=pn}
+    if(GX.pn>=120){GX.checked=true;if(GX.ps/90>25){GX.dead=true;GX.c.style.display='none';GX.vis=false;console.info('WebGL effects switched off: '+(GX.ps/90).toFixed(1)+' ms per frame');gfxNote('Bloom and lighting effects were switched off because this device was running slowly. Everything else is unchanged.');return}}}}GX.pt=pn}
   const k=GLK[G.L.id]||{th:.7,bl:.6,li:.7},sx=x=>((x-cam.x)*cam.s+vw/2)*dpr,sy=y=>((y-cam.y)*cam.s+vh/2)*dpr;
   /* lights: explosion glows, muzzle flashes and a few fire particles, brightest eight kept */
   const ls=[];for(const p of G.parts){const a=Math.max(0,p.life/(p.max||1));
@@ -1522,7 +1526,9 @@ function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;acc+=dt;con
   if(FPS){const w=performance.now()-w0;fpsN++;fpsDt+=dt;fpsW+=w;fpsMax=Math.max(fpsMax,w);if(now-fpsT>500){FPS.textContent=Math.round(fpsN/fpsDt)+' fps · work '+(fpsW/fpsN).toFixed(1)+' ms avg, '+fpsMax.toFixed(1)+' max';fpsN=fpsDt=fpsW=fpsMax=0;fpsT=now}}
   requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
-window.__cc={solid,mat,explode,LV,airburst,PD,G,startGame,fire,cam,WD,ORDER,setWeapon,canUse,zoomAt,panBy,recentre,seen,damage,glState:()=>GX&&{ok:GX.ok,vis:GX.vis,dead:!!GX.dead}};
+/* Offline support (ROADMAP 4.3): only over https or on localhost, never from a file. */
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+window.__cc={solid,mat,explode,LV,airburst,PD,G,startGame,fire,cam,WD,ORDER,setWeapon,canUse,zoomAt,panBy,recentre,seen,damage,glState:()=>GX&&{ok:GX.ok,vis:GX.vis,dead:!!GX.dead},tick:s=>{for(let i=0;i<Math.round(s*60);i++)update(1/60)}};
 }
 </script>
 </body>

@@ -1,0 +1,11 @@
+{
+  "name": "crater-clash",
+  "private": true,
+  "description": "Automated checks for Crater Clash. The game itself needs no build step or dependencies.",
+  "scripts": {
+    "test": "node tests/run.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
