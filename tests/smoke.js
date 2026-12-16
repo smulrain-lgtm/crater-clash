@@ -39,8 +39,8 @@ const { open, check, summary, mapIds, startMap, outDir } = require('./lib');
   check(/no WebGL/.test(note), 'no WebGL: the menu explains why the effects are off', note);
   check(nogl.errors.length === 0, 'no WebGL: no script errors', nogl.errors);
 
-  /* On a slow device the safety net switches the pass off and says so. Software WebGL here is slow enough to trigger it. */
-  const slow = await open('');
+  /* On a slow device the safety net switches the pass off and says so. #glslow lowers its threshold so it trips on any machine. */
+  const slow = await open(',glslow');
   await startMap(slow.page, 'peaks');
   await slow.page.waitForFunction(() => { const g = __cc.glState(); return g && g.dead; }, null, { timeout: 30000 }).catch(() => {});
   const sn = await slow.page.evaluate(() => ({ gl: __cc.glState(), note: document.getElementById('gfxNote').textContent }));

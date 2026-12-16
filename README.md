@@ -35,6 +35,8 @@ Add these after `#` in the address, separated by commas (for example `#unlockall
 | `nofx2` | Turns off the atmosphere effects, for before-and-after comparison |
 | `nogl` | Turns off the WebGL effects |
 | `glforce` | Keeps the WebGL effects on even on a slow device (testing only) |
+| `glslow` | Makes the slow-device safety net trip straight away (testing only) |
+| `fastcpu` | Removes the CPU's pause before each turn (testing only) |
 
 The graphics roadmap, with what was done and why, is in [ROADMAP.md](ROADMAP.md).
 
