@@ -511,7 +511,7 @@ function colSky(d,x,y){const n=hs(x,y),m=mat[y*W+x];
    applied to every pixel (x100), so a crater can relight just its neighbourhood by the ratio new/old.
    scv is a dark silhouette of the terrain, drawn offset behind it as a soft drop shadow. */
 const SHD=new Uint8Array(W*H),scv=document.createElement('canvas');scv.width=W;scv.height=H;const sxc=scv.getContext('2d');let SHADE=false;
-const shadeOn=L=>!L.noShade&&!/noshade/.test(location.hash);
+const shadeOn=L=>!L.noShade;
 /* Light direction (towards the sun). Most backdrops put the sun up and to the right; a level can set lx to flip it. */
 let LX=0.5,LY=-0.87;
 function edgeDist(x0,y0,w,h){const e=new Uint8Array(w*h);
@@ -552,50 +552,56 @@ function carve(x,y,r){r*=G.L.cr||1;if(G.L.res){const k=carveHard(x,y,r,r);tx.sav
   circ(x,y,r,0);tx.save();tx.globalCompositeOperation='destination-out';tx.beginPath();tx.arc(x,y,r,0,7);tx.fill();
   tx.globalCompositeOperation='source-atop';tx.strokeStyle='rgba(25,14,8,.55)';tx.lineWidth=7;tx.beginPath();tx.arc(x,y,r+3,0,7);tx.stroke();tx.restore();terrainDirty(x-r-4,y-r-4,x+r+4,y+r+4)}
 
-/* ---------- levels ---------- */
+/* ---------- levels ----------
+   Each level's look and fx set its graphics (ROADMAP 4.5 moved them here from separate tables keyed by id).
+   look (Phase 2 atmosphere): grade = soft-light colour wash [r,g,b,a]; vig = strength of the darkened screen edges;
+     haze = colour that distant background layers fade into; lava = the liquid glows; dry = the liquid is not water-like,
+     so no foam or shimmer; noRidge = no extra far ridge in the background.
+   fx (Phase 3 WebGL pass): th = brightness where bloom starts (0..1); bl = bloom strength; li = strength of light from
+     blasts and flashes. Bright daytime maps need a high th and a low li or the whole screen washes out. */
 const LV=[
- {id:'peaks',name:'Frostfang Peaks',sub:'Snowy ridges above a freezing lake',g:600,drag:0,wind:140,vmul:1,helmet:'army',wlab:'Wind',lost:'Fell in the lake',gen:genPeaks,col:colPeaks,deathY:H-64,debris:'#7a6a5a',liq:{fill:'rgba(38,118,190,.88)',top:'rgba(220,240,255,.6)',lw:2,f:0.02,s:2,a:4},splash:['drop','#cfe8ff'],
+ {id:'peaks',look:{grade:[255,214,160,.18],vig:.2,haze:[226,242,255]},fx:{th:.8,bl:.4,li:0.4},name:'Frostfang Peaks',sub:'Snowy ridges above a freezing lake',g:600,drag:0,wind:140,vmul:1,helmet:'army',wlab:'Wind',lost:'Fell in the lake',gen:genPeaks,col:colPeaks,deathY:H-64,debris:'#7a6a5a',liq:{fill:'rgba(38,118,190,.88)',top:'rgba(220,240,255,.6)',lw:2,f:0.02,s:2,a:4},splash:['drop','#cfe8ff'],
   art:'<svg viewBox="0 0 120 60"><rect width="120" height="60" fill="#7cc4f4"/><circle cx="96" cy="14" r="7" fill="#fff6d0"/><path d="M0 50L22 22 34 34 52 10 72 38 86 24 120 50V60H0Z" fill="#7d7590"/><path d="M45 19L52 10 59 20 54 18 50 21ZM18 27L22 22 27 28Z" fill="#fff"/><path d="M0 44L18 40 40 46 60 41 84 47 120 42V60H0Z" fill="#5aa83c"/><rect y="53" width="120" height="7" fill="#2f7dc0"/></svg>'},
- {id:'beach',lx:-0.5,name:'Sunset Beach',sub:'Soft sand, a pier and a tide that rises and falls',g:600,drag:0,wind:120,vmul:1,helmet:'hat',wlab:'Wind',lost:'Washed out to sea',gen:genBeach,col:colBeach,deathY:H-110,debris:'#d9bf85',cr:1.25,
+ {id:'beach',look:{grade:[255,170,110,.22],vig:.3,haze:[255,201,160],noRidge:1},fx:{th:.8,bl:.4,li:0.4},lx:-0.5,name:'Sunset Beach',sub:'Soft sand, a pier and a tide that rises and falls',g:600,drag:0,wind:120,vmul:1,helmet:'hat',wlab:'Wind',lost:'Washed out to sea',gen:genBeach,col:colBeach,deathY:H-110,debris:'#d9bf85',cr:1.25,
   tide:{lo:H-110,hi:H-205,period:8},liq:{fill:'rgba(28,150,190,.86)',top:'rgba(255,255,255,.85)',lw:3,f:0.025,s:1.6,a:5},splash:['drop','#c9f1ff'],
   art:'<svg viewBox="0 0 120 60"><rect width="120" height="60" fill="#8fd3f4"/><circle cx="22" cy="14" r="7" fill="#fff4c4"/><rect y="40" width="120" height="20" fill="#2aa4c8"/><path d="M0 34Q20 26 38 34T64 40L82 60H0Z" fill="#f0d79a"/><rect x="70" y="36" width="44" height="3" fill="#8a5a34"/><rect x="74" y="39" width="2" height="21" fill="#6a4426"/><rect x="92" y="39" width="2" height="21" fill="#6a4426"/><rect x="110" y="39" width="2" height="21" fill="#6a4426"/><path d="M84 46h20" stroke="#fff" stroke-width="1.5" opacity=".7"/></svg>'},
- {id:'jungle',name:'Jungle Temple',sub:'Soft jungle earth around unbreakable temple stone',g:600,drag:0,wind:80,vmul:1,helmet:'explorer',wlab:'Wind',lost:'Swept down the river',gen:genJungle,col:colJungle,deathY:H-50,debris:'#5a4a30',
+ {id:'jungle',look:{grade:[120,200,120,.15],vig:.35,haze:[230,243,196]},fx:{th:.72,bl:.5,li:0.6},name:'Jungle Temple',sub:'Soft jungle earth around unbreakable temple stone',g:600,drag:0,wind:80,vmul:1,helmet:'explorer',wlab:'Wind',lost:'Swept down the river',gen:genJungle,col:colJungle,deathY:H-50,debris:'#5a4a30',
   res:m=>m===9?1:0,liq:{fill:'rgba(62,112,72,.92)',top:'rgba(176,226,160,.6)',lw:2,f:0.02,s:1.4,a:3},splash:['drop','#bfe8b0'],
   art:'<svg viewBox="0 0 120 60"><rect width="120" height="60" fill="#9ed6c0"/><path d="M0 30Q10 18 22 26T44 22T70 26T96 20T120 26V0H0Z" fill="#2f6b3a"/><path d="M42 50h36v-8h-6v-8h-6v-8h-6v8h-6v8h-6z" fill="#8e927c"/><rect x="92" y="30" width="5" height="20" fill="#8e927c"/><rect x="104" y="30" width="5" height="20" fill="#8e927c"/><rect x="89" y="27" width="23" height="4" fill="#8e927c"/><path d="M0 50Q30 44 60 50T120 48V60H0Z" fill="#3f8a3a"/><rect y="55" width="120" height="5" fill="#4d7a52"/><path d="M14 0v20M30 0v14M112 0v16" stroke="#2f6b3a" stroke-width="1.5"/></svg>'},
- {id:'canyon',name:'Desert Canyon',sub:'Terraced mesas and deep gorges: long falls hurt more',g:600,drag:0,wind:120,vmul:1,helmet:'cowboy',wlab:'Wind',lost:'Fell off the mesa',gen:genCanyon,col:colCanyon,deathY:H+40,debris:'#b8683a',fallH:120,fallMul:1.4,splash:['spark','#e0a070'],
+ {id:'canyon',look:{grade:[255,160,80,.22],vig:.3,haze:[255,224,176]},fx:{th:.78,bl:.45,li:0.45},name:'Desert Canyon',sub:'Terraced mesas and deep gorges: long falls hurt more',g:600,drag:0,wind:120,vmul:1,helmet:'cowboy',wlab:'Wind',lost:'Fell off the mesa',gen:genCanyon,col:colCanyon,deathY:H+40,debris:'#b8683a',fallH:120,fallMul:1.4,splash:['spark','#e0a070'],
   art:'<svg viewBox="0 0 120 60"><rect width="120" height="60" fill="#f6b27a"/><circle cx="96" cy="14" r="8" fill="#fff0c8"/><path d="M0 22H30V60H0ZM48 18H74V60H48ZM92 28H120V60H92Z" fill="#c4643a"/><path d="M0 22H30V26H0ZM48 18H74V22H48ZM92 28H120V32H92Z" fill="#8e3a22"/><path d="M30 60V48H48V60ZM74 60V50H92V60Z" fill="#d8a070"/><path d="M28 26Q39 16 50 24" stroke="#8e3a22" stroke-width="4" fill="none"/><rect x="80" y="14" width="4" height="14" fill="#e0a070"/><rect x="77" y="12" width="10" height="3" fill="#8e3a22"/><path d="M0 34h30M48 32h26M92 40h28M0 46h30M48 44h26" stroke="#e08a52" stroke-width="2"/></svg>'},
- {id:'cinder',name:'Mount Cinder',sub:'Ash slopes around a crater above a lava lake',g:600,drag:0,wind:110,vmul:1,helmet:'fire',wlab:'Wind',lost:'Fell into the lava',gen:genVolcano,col:colVolcano,deathY:H-70,debris:'#4a3c38',liq:{fill:'rgba(255,96,24,.96)',top:'rgba(255,214,90,.85)',lw:3,f:0.015,s:1.2,a:5},splash:['spark','#ffb03a'],
+ {id:'cinder',look:{grade:[255,90,40,.22],vig:.42,haze:[184,68,26],lava:1},fx:{th:.55,bl:.75,li:1},name:'Mount Cinder',sub:'Ash slopes around a crater above a lava lake',g:600,drag:0,wind:110,vmul:1,helmet:'fire',wlab:'Wind',lost:'Fell into the lava',gen:genVolcano,col:colVolcano,deathY:H-70,debris:'#4a3c38',liq:{fill:'rgba(255,96,24,.96)',top:'rgba(255,214,90,.85)',lw:3,f:0.015,s:1.2,a:5},splash:['spark','#ffb03a'],
   art:'<svg viewBox="0 0 120 60"><rect width="120" height="60" fill="#3a1418"/><g fill="#6b5a5a" opacity=".85"><circle cx="60" cy="11" r="5"/><circle cx="67" cy="6" r="6"/><circle cx="76" cy="4" r="5"/></g><path d="M8 54L52 16H68L112 54Z" fill="#3b302e"/><path d="M52 16Q60 23 68 16Z" fill="#ff7a1f"/><path d="M58 19Q54 32 48 40Q46 46 44 54H50Q52 44 56 36Q60 28 62 19Z" fill="#ff9a2f"/><rect y="53" width="120" height="7" fill="#ff5a1f"/></svg>'},
- {id:'scrap',name:'Scrapyard',sub:'Blast-proof wrecks, fuel barrels and oil sumps',g:600,drag:0,wind:90,vmul:1,helmet:'hard',wlab:'Wind',lost:'Sank in the oil',gen:genScrap,col:colScrap,deathY:H-60,debris:'#77706a',res:m=>isMetal(m)?0.5:0,barrels:6,
+ {id:'scrap',look:{grade:[180,160,120,.15],vig:.35,haze:[216,169,130],dry:1},fx:{th:.72,bl:.5,li:0.6},name:'Scrapyard',sub:'Blast-proof wrecks, fuel barrels and oil sumps',g:600,drag:0,wind:90,vmul:1,helmet:'hard',wlab:'Wind',lost:'Sank in the oil',gen:genScrap,col:colScrap,deathY:H-60,debris:'#77706a',res:m=>isMetal(m)?0.5:0,barrels:6,
   liq:{fill:'rgba(16,14,10,.96)',top:'rgba(170,130,255,.55)',lw:2,f:0.01,s:0.6,a:2},splash:['drop','#2a2620'],
   art:'<svg viewBox="0 0 120 60"><rect width="120" height="60" fill="#9aa6ae"/><rect x="70" y="8" width="3" height="38" fill="#e8b42a"/><rect x="50" y="6" width="44" height="3" fill="#e8b42a"/><path d="M0 46Q30 40 60 46T120 44V60H0Z" fill="#5c5246"/><rect x="10" y="36" width="26" height="8" fill="#b03a2e"/><rect x="15" y="31" width="14" height="5" fill="#b03a2e"/><rect x="12" y="28" width="24" height="8" fill="#325ea0" transform="translate(0 -6)"/><rect x="80" y="32" width="32" height="12" fill="#26707a"/><circle cx="52" cy="44" r="4" fill="#222"/><rect x="56" y="48" width="14" height="5" rx="2" fill="#16130e"/></svg>'},
- {id:'pirate',name:'Pirate Cove',sub:'Each squad starts on its own ship, and wood burns',g:600,drag:0,wind:130,vmul:1,helmet:'tricorn',wlab:'Wind',lost:'Walked the plank',gen:genPirate,col:colPirate,deathY:H-140,debris:'#8a5a34',split:0.38,wood:m=>m===20||m===21||m===31,
+ {id:'pirate',look:{grade:[255,220,160,.12],vig:.28,haze:[216,240,255],noRidge:1},fx:{th:.8,bl:.4,li:0.4},name:'Pirate Cove',sub:'Each squad starts on its own ship, and wood burns',g:600,drag:0,wind:130,vmul:1,helmet:'tricorn',wlab:'Wind',lost:'Walked the plank',gen:genPirate,col:colPirate,deathY:H-140,debris:'#8a5a34',split:0.38,wood:m=>m===20||m===21||m===31,
   liq:{fill:'rgba(26,110,170,.9)',top:'rgba(230,250,255,.85)',lw:3,f:0.02,s:1.8,a:6},splash:['drop','#cdefff'],
   art:'<svg viewBox="0 0 120 60"><rect width="120" height="60" fill="#8fd0f4"/><rect y="44" width="120" height="16" fill="#1f78b4"/><path d="M4 38H40L36 50H10Z" fill="#7a4a26"/><rect x="21" y="10" width="2" height="28" fill="#4a2e14"/><path d="M23 14Q36 22 23 34Z" fill="#f4ecd8"/><path d="M80 38H116L110 50H86Z" fill="#7a4a26"/><rect x="97" y="10" width="2" height="28" fill="#4a2e14"/><path d="M97 14Q84 22 97 34Z" fill="#f4ecd8"/><path d="M46 46Q60 36 74 46Z" fill="#f0d79a"/><path d="M60 42Q58 32 62 26" stroke="#6a4426" stroke-width="1.6" fill="none"/><path d="M62 26q-6 0-9 4M62 26q6 0 9 4M62 26q-2-5-6-6M62 26q3-5 7-5" stroke="#3a9a3a" stroke-width="2" fill="none"/><path d="M19 7h6v3h-6zM95 7h6v3h-6z" fill="#111"/></svg>'},
- {id:'park',name:'Theme Park',sub:'Bouncy castles launch you, plus a Ferris wheel and a coaster',g:600,drag:0,wind:100,vmul:1,helmet:'party',wlab:'Wind',lost:'Splashed into the log flume',gen:genPark,col:colPark,deathY:H-50,debris:'#f7a6c8',bouncy:12,
+ {id:'park',look:{grade:[255,180,220,.15],vig:.25,haze:[255,211,234],noRidge:1},fx:{th:.8,bl:.4,li:0.4},name:'Theme Park',sub:'Bouncy castles launch you, plus a Ferris wheel and a coaster',g:600,drag:0,wind:100,vmul:1,helmet:'party',wlab:'Wind',lost:'Splashed into the log flume',gen:genPark,col:colPark,deathY:H-50,debris:'#f7a6c8',bouncy:12,
   liq:{fill:'rgba(40,200,220,.88)',top:'rgba(255,255,255,.9)',lw:3,f:0.03,s:2.2,a:4},splash:['drop','#c9f6ff'],
   art:'<svg viewBox="0 0 120 60"><rect width="120" height="60" fill="#7cc8f4"/><circle cx="82" cy="24" r="17" fill="none" stroke="#f4f0ff" stroke-width="2.5"/><path d="M82 24l-10 24M82 24l10 24M65 24h34M82 7v34" stroke="#f4f0ff" stroke-width="1.5"/><path d="M0 44Q20 30 40 40T80 36" stroke="#d93a4a" stroke-width="2.5" fill="none"/><rect x="12" y="40" width="24" height="10" fill="#ec404c"/><rect x="12" y="34" width="5" height="6" fill="#facc3a"/><rect x="31" y="34" width="5" height="6" fill="#3e84ec"/><path d="M0 50h120v10H0z" fill="#58c860"/><circle cx="50" cy="12" r="4" fill="#ff5fa2"/><circle cx="58" cy="16" r="3.5" fill="#ffd23f"/></svg>'},
- {id:'mars',name:'Red Planet',sub:'Light gravity, long shots and sudden dust storms',g:260,drag:0,wind:60,vmul:1.2,helmet:'space',wlab:'Wind',lost:'Fell into the rift',gen:genMars,col:colMars,deathY:H-12,debris:'#9a4a2a',storm:1,splash:['spark','#d77a46'],
+ {id:'mars',look:{grade:[255,130,80,.2],vig:.32,haze:[242,207,166]},fx:{th:.75,bl:.5,li:0.55},name:'Red Planet',sub:'Light gravity, long shots and sudden dust storms',g:260,drag:0,wind:60,vmul:1.2,helmet:'space',wlab:'Wind',lost:'Fell into the rift',gen:genMars,col:colMars,deathY:H-12,debris:'#9a4a2a',storm:1,splash:['spark','#d77a46'],
   art:'<svg viewBox="0 0 120 60"><rect width="120" height="60" fill="#e0a172"/><circle cx="96" cy="12" r="4" fill="#fff2dc"/><circle cx="24" cy="10" r="2" fill="#cbb7a8"/><path d="M0 40L14 40 18 22H40L44 40 56 42 60 60H0Z" fill="#a9512e"/><path d="M66 60L68 40Q80 34 90 40T120 38V60Z" fill="#c4683a"/><path d="M78 44Q86 50 96 44" fill="none" stroke="#7a3820" stroke-width="2"/><rect x="58" y="40" width="10" height="20" fill="#3a1d14"/></svg>'},
- {id:'moon',name:'Moon Base',sub:'Very low gravity, huge jumps and glass domes',g:160,drag:0,wind:0,vmul:1.15,helmet:'space',wlab:'Wind',lost:'Drifted off the Moon',gen:genMoon,col:colMoon,deathY:H+40,debris:'#9a9aa2',chute:50,jumpMul:1.8,splash:['spark','#dfe6f0'],
+ {id:'moon',look:{grade:[150,170,220,.15],vig:.4,haze:[20,22,34]},fx:{th:.6,bl:.7,li:1},name:'Moon Base',sub:'Very low gravity, huge jumps and glass domes',g:160,drag:0,wind:0,vmul:1.15,helmet:'space',wlab:'Wind',lost:'Drifted off the Moon',gen:genMoon,col:colMoon,deathY:H+40,debris:'#9a9aa2',chute:50,jumpMul:1.8,splash:['spark','#dfe6f0'],
   art:'<svg viewBox="0 0 120 60"><rect width="120" height="60" fill="#04050c"/><circle cx="26" cy="16" r="9" fill="#3a7fd0"/><path d="M20 12q4-3 6 2t4 6" stroke="#6cc46c" stroke-width="3" fill="none"/><g fill="#fff"><circle cx="60" cy="8" r=".8"/><circle cx="90" cy="14" r=".8"/><circle cx="104" cy="6" r=".6"/><circle cx="48" cy="20" r=".6"/></g><path d="M0 46Q20 40 40 44T80 42T120 44V60H0Z" fill="#9a9aa2"/><ellipse cx="30" cy="52" rx="8" ry="2.5" fill="#6e6e78"/><path d="M58 44A16 16 0 0 1 90 44Z" fill="#bfe6ff" fill-opacity=".35" stroke="#dff4ff" stroke-width="1.5"/><rect x="100" y="20" width="3" height="24" fill="#c8ccd6"/><path d="M94 20q7 6 14-2" stroke="#c8ccd6" stroke-width="2" fill="none"/><path d="M8 38l14-4v3l-14 4z" fill="#1d3a7a"/></svg>'},
- {id:'grave',name:'Haunted Graveyard',sub:'Fog hides the enemy unless your squad is close',g:600,drag:0,wind:70,vmul:1,helmet:'witch',wlab:'Wind',lost:'Sank in the bog',gen:genGrave,col:colGrave,deathY:H-60,debris:'#4a4040',fog:380,
+ {id:'grave',look:{grade:[110,120,200,.25],vig:.5,haze:[44,40,80]},fx:{th:.55,bl:.8,li:1},name:'Haunted Graveyard',sub:'Fog hides the enemy unless your squad is close',g:600,drag:0,wind:70,vmul:1,helmet:'witch',wlab:'Wind',lost:'Sank in the bog',gen:genGrave,col:colGrave,deathY:H-60,debris:'#4a4040',fog:380,
   liq:{fill:'rgba(46,62,44,.95)',top:'rgba(140,190,120,.6)',lw:2,f:0.015,s:0.8,a:2},splash:['drop','#8aa880'],
   art:'<svg viewBox="0 0 120 60"><rect width="120" height="60" fill="#151634"/><circle cx="92" cy="14" r="9" fill="#eef0ff"/><path d="M0 46Q24 36 50 42T120 40V60H0Z" fill="#2a3a2a"/><path d="M14 44v-8a4 4 0 0 1 8 0v8z" fill="#8a8c96"/><path d="M34 42v-12h2v4h4v2h-4v6z" fill="#8a8c96"/><path d="M60 42V30h24v12zM58 30L72 22 86 30Z" fill="#6e707a"/><path d="M104 40V22M104 30l-6-6M104 26l5-6M104 34l6-4" stroke="#2a2220" stroke-width="2" fill="none"/><rect y="52" width="120" height="8" fill="#34442e"/><rect y="24" width="120" height="14" fill="#c8d0ff" opacity=".1"/></svg>'},
- {id:'abyss',name:'Coral Abyss',sub:'Thick water slows shells and currents push them',g:380,drag:0.5,wind:80,vmul:1.32,helmet:'diver',wlab:'Current',lost:'Sank into the abyss',gen:genAbyss,col:colAbyss,deathY:H-26,debris:'#d9b98a',under:1,chute:45,splash:['drop','#9fe3ff'],
+ {id:'abyss',look:{grade:[60,160,220,.22],vig:.45,haze:[2,26,51]},fx:{th:.55,bl:.75,li:1},name:'Coral Abyss',sub:'Thick water slows shells and currents push them',g:380,drag:0.5,wind:80,vmul:1.32,helmet:'diver',wlab:'Current',lost:'Sank into the abyss',gen:genAbyss,col:colAbyss,deathY:H-26,debris:'#d9b98a',under:1,chute:45,splash:['drop','#9fe3ff'],
   art:'<svg viewBox="0 0 120 60"><defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1885b8"/><stop offset="1" stop-color="#032a4a"/></linearGradient></defs><rect width="120" height="60" fill="url(#ga)"/><path d="M20 0L34 0 22 60 6 60ZM70 0L80 0 76 60 60 60Z" fill="#fff" opacity=".07"/><path d="M0 46Q20 34 40 44T80 40T120 44V60H0Z" fill="#d8b98c"/><circle cx="30" cy="40" r="4" fill="#ff6b81"/><circle cx="36" cy="38" r="3" fill="#ff9f43"/><circle cx="88" cy="39" r="4" fill="#c678ff"/><circle cx="50" cy="20" r="1.6" fill="#bfe9ff"/><circle cx="54" cy="14" r="1.1" fill="#bfe9ff"/></svg>'},
- {id:'ice',name:'Ice Planet',sub:'Slick ice sheets: critters slide on slopes and after hits',g:420,drag:0,wind:90,vmul:1.05,helmet:'parka',wlab:'Wind',lost:'Fell through the ice',gen:genIce,col:colIce,deathY:H-55,debris:'#cfe0f5',ice:10,
+ {id:'ice',look:{grade:[150,200,255,.2],vig:.35,haze:[111,143,208]},fx:{th:.72,bl:.5,li:0.55},name:'Ice Planet',sub:'Slick ice sheets: critters slide on slopes and after hits',g:420,drag:0,wind:90,vmul:1.05,helmet:'parka',wlab:'Wind',lost:'Fell through the ice',gen:genIce,col:colIce,deathY:H-55,debris:'#cfe0f5',ice:10,
   liq:{fill:'rgba(150,204,234,.9)',top:'rgba(255,255,255,.85)',lw:3,f:0.012,s:0.5,a:2},splash:['drop','#e6f6ff'],
   art:'<svg viewBox="0 0 120 60"><rect width="120" height="60" fill="#232a63"/><path d="M0 18Q30 8 60 16T120 12" stroke="#7dffc0" stroke-width="5" fill="none" opacity=".35"/><circle cx="96" cy="14" r="8" fill="#dfe8ff"/><circle cx="80" cy="8" r="3" fill="#bfc9ff"/><path d="M0 46L24 34 40 40 60 28 84 38 120 30V60H0Z" fill="#eef5ff"/><path d="M60 28l4-18 4 16zM28 34l3-12 3 11z" fill="#8ae8ff"/><path d="M40 40L60 28 70 33 50 44Z" fill="#9fd8f5"/><rect y="54" width="120" height="6" fill="#a8d4ee"/></svg>'},
- {id:'station',name:'Derelict Station',sub:'Low gravity among wrecked decks and asteroids',g:230,drag:0,wind:0,vmul:1,helmet:'space',wlab:'Wind',lost:'Drifted into space',gen:genStation,col:colStation,deathY:H+40,debris:'#9aa3b2',chute:55,splash:['spark','#9fe3ff'],
+ {id:'station',look:{grade:[120,140,255,.15],vig:.4,haze:[12,21,51]},fx:{th:.55,bl:.8,li:1},name:'Derelict Station',sub:'Low gravity among wrecked decks and asteroids',g:230,drag:0,wind:0,vmul:1,helmet:'space',wlab:'Wind',lost:'Drifted into space',gen:genStation,col:colStation,deathY:H+40,debris:'#9aa3b2',chute:55,splash:['spark','#9fe3ff'],
   art:'<svg viewBox="0 0 120 60"><rect width="120" height="60" fill="#070b1e"/><circle cx="92" cy="16" r="11" fill="#ff8f4f"/><ellipse cx="92" cy="16" rx="18" ry="4" fill="none" stroke="#ffd2a8" stroke-width="1.5"/><g fill="#fff"><circle cx="12" cy="10" r=".8"/><circle cx="40" cy="6" r=".8"/><circle cx="64" cy="20" r=".8"/><circle cx="20" cy="30" r=".6"/></g><rect x="8" y="38" width="40" height="8" fill="#76808f"/><rect x="8" y="38" width="40" height="2" fill="#f4c22c"/><rect x="62" y="30" width="44" height="8" fill="#76808f"/><rect x="62" y="30" width="44" height="2" fill="#f4c22c"/><circle cx="56" cy="52" r="6" fill="#6a5f58"/></svg>'},
- {id:'sky',name:'Skyline',sub:'Rooftop fights with a deadly drop between buildings',g:600,drag:0,wind:140,vmul:1,helmet:'band',wlab:'Wind',lost:'Fell to the street',gen:genSky,col:colSky,deathY:H-20,debris:'#6a6e7a',
+ {id:'sky',look:{grade:[150,110,220,.2],vig:.38,haze:[122,74,106],dry:1,noRidge:1},fx:{th:.45,bl:1,li:1},name:'Skyline',sub:'Rooftop fights with a deadly drop between buildings',g:600,drag:0,wind:140,vmul:1,helmet:'band',wlab:'Wind',lost:'Fell to the street',gen:genSky,col:colSky,deathY:H-20,debris:'#6a6e7a',
   liq:{fill:'rgba(18,20,30,1)',top:'rgba(255,200,70,.85)',lw:3,f:0.05,s:0,a:0},splash:['spark','#ffd27a'],
   art:'<svg viewBox="0 0 120 60"><rect width="120" height="60" fill="#1a1a44"/><path d="M0 40h10v-14h8v-8h10v22h14v-30h12v30h10V60H0Z" fill="#2a2a5a" opacity=".6"/><rect x="2" y="26" width="30" height="34" fill="#5a5e70"/><rect x="44" y="18" width="34" height="42" fill="#6a6e80"/><rect x="90" y="30" width="30" height="30" fill="#5a5e70"/><g fill="#ffd27a"><rect x="6" y="30" width="3" height="4"/><rect x="18" y="38" width="3" height="4"/><rect x="50" y="24" width="3" height="4"/><rect x="62" y="32" width="3" height="4"/><rect x="70" y="24" width="3" height="4"/><rect x="96" y="36" width="3" height="4"/><rect x="108" y="44" width="3" height="4"/></g><rect x="54" y="6" width="12" height="9" fill="#8a5a34"/><path d="M54 6l6-4 6 4z" fill="#6a4426"/><path d="M56 15v3M64 15v3" stroke="#444" stroke-width="1"/><rect y="56" width="120" height="4" fill="#ffc848"/></svg>'},
- {id:'sewer',name:'Sewer',sub:'A roof overhead, no wind, and toxic sludge that poisons',g:600,drag:0,wind:0,vmul:1,helmet:'gasmask',wlab:'Wind',lost:'Lost in the sewer',gen:genSewer,col:colSewer,deathY:H+40,debris:'#6a4a3a',
+ {id:'sewer',look:{grade:[140,200,80,.15],vig:.48,haze:[36,27,21]},fx:{th:.55,bl:.75,li:1},name:'Sewer',sub:'A roof overhead, no wind, and toxic sludge that poisons',g:600,drag:0,wind:0,vmul:1,helmet:'gasmask',wlab:'Wind',lost:'Lost in the sewer',gen:genSewer,col:colSewer,deathY:H+40,debris:'#6a4a3a',
   roof:1,toxic:12,liqY:760,liqBehind:1,liq:{fill:'rgba(96,150,36,.92)',top:'rgba(196,255,90,.75)',lw:3,f:0.02,s:1,a:3},splash:['drop','#a8e060'],
   art:'<svg viewBox="0 0 120 60"><rect width="120" height="60" fill="#6e3a2c"/><path d="M0 14Q30 22 60 16T120 18V46Q90 40 60 44T0 42Z" fill="#1c1612"/><g stroke="#4a2c22" stroke-width="1"><path d="M0 6h120M0 52h120M20 0v6M60 0v6M100 0v6M40 52v8M80 52v8"/></g><rect x="20" y="28" width="34" height="5" fill="#6f8a78"/><rect x="88" y="16" width="6" height="14" fill="#6f8a78"/><path d="M0 44Q30 40 60 44T120 46V50H0Z" fill="#7cb82e"/><circle cx="44" cy="44" r="1.5" fill="#c8ff6a"/><circle cx="80" cy="45" r="1.2" fill="#c8ff6a"/></svg>'},
- {id:'hell',name:'Hell',sub:'Fire geysers erupt on a countdown and burns last longer',g:600,drag:0,wind:120,vmul:1,helmet:'horns',wlab:'Wind',lost:'Fell into the fire pit',gen:genHell,col:colHell,deathY:H-75,debris:'#3a1a18',
+ {id:'hell',look:{grade:[255,60,30,.25],vig:.42,haze:[168,32,12],lava:1},fx:{th:.55,bl:.75,li:1},name:'Hell',sub:'Fire geysers erupt on a countdown and burns last longer',g:600,drag:0,wind:120,vmul:1,helmet:'horns',wlab:'Wind',lost:'Fell into the fire pit',gen:genHell,col:colHell,deathY:H-75,debris:'#3a1a18',
   burnT:5,geysers:3,liq:{fill:'rgba(255,70,20,.96)',top:'rgba(255,204,85,.9)',lw:3,f:0.018,s:1.6,a:6},splash:['spark','#ff9a3a'],
   art:'<svg viewBox="0 0 120 60"><rect width="120" height="60" fill="#5a0c08"/><path d="M0 46L14 30 22 40 34 18 44 38 50 34V60H0ZM70 34L80 40 92 14 98 36 110 28 120 40V60H70Z" fill="#1e1014"/><path d="M50 38Q60 34 70 38" stroke="#efe2c0" stroke-width="2.5" fill="none"/><rect y="52" width="120" height="8" fill="#ff5a1a"/><path d="M26 40q2-14 0-22q-3 8 0 22" fill="#ffb03a"/><path d="M100 4v14M104 4v10" stroke="#2a1a1a" stroke-width="1.5" stroke-dasharray="2 1"/></svg>'}
 ];
@@ -659,17 +665,8 @@ if(!prefs.cleared){prefs.cleared=store.get('beaten',[]).map(i=>OLD_IDS[i]).filte
 {const id=store.get('lvlId',null)||OLD_IDS[store.get('lvl',0)]||'peaks';prefs.lvl=Math.max(0,LV.findIndex(l=>l.id===id))}
 /* Graphics High/Low (ROADMAP tooling): Low drops glows, gradient fire, extra smoke and the terrain drop shadow. */
 const hiFx=()=>prefs.gfx!==0;
-/* ---------- Phase 2 atmosphere (ROADMAP 2.1-2.5) ----------
-   LOOK per map: grade = soft-light colour wash [r,g,b,a], vig = vignette strength, haze = colour distant layers fade into,
-   lava = glowing liquid, dry = liquid is not water-like (no foam or shimmer). On for every map since sign-off;
-   #nofx2 turns Phase 2 off for comparison. Graphics: Low also turns it off. */
-const LOOK={peaks:{grade:[255,214,160,.18],vig:.2,haze:[226,242,255]},beach:{grade:[255,170,110,.22],vig:.3,haze:[255,201,160]},jungle:{grade:[120,200,120,.15],vig:.35,haze:[230,243,196]},
-  canyon:{grade:[255,160,80,.22],vig:.3,haze:[255,224,176]},cinder:{grade:[255,90,40,.22],vig:.42,haze:[184,68,26],lava:1},scrap:{grade:[180,160,120,.15],vig:.35,haze:[216,169,130],dry:1},
-  pirate:{grade:[255,220,160,.12],vig:.28,haze:[216,240,255]},park:{grade:[255,180,220,.15],vig:.25,haze:[255,211,234]},mars:{grade:[255,130,80,.2],vig:.32,haze:[242,207,166]},
-  moon:{grade:[150,170,220,.15],vig:.4,haze:[20,22,34]},grave:{grade:[110,120,200,.25],vig:.5,haze:[44,40,80]},abyss:{grade:[60,160,220,.22],vig:.45,haze:[2,26,51]},
-  ice:{grade:[150,200,255,.2],vig:.35,haze:[111,143,208]},station:{grade:[120,140,255,.15],vig:.4,haze:[12,21,51]},sky:{grade:[150,110,220,.2],vig:.38,haze:[122,74,106],dry:1},
-  sewer:{grade:[140,200,80,.15],vig:.48,haze:[36,27,21]},hell:{grade:[255,60,30,.25],vig:.42,haze:[168,32,12],lava:1}};
-const fx2=()=>hiFx()&&!!G.L&&!/nofx2/.test(location.hash);
+/* Phase 2 atmosphere (ROADMAP 2.1-2.5): per-map settings live in each level's look (see the levels list). Graphics: Low turns it off. */
+const fx2=()=>hiFx()&&!!G.L;
 function muzzle(x,y,ang,r){if(fx2())G.parts.push({k:'muzzle',x,y,a:ang,r,life:0.09,max:0.09})}
 function ripple(x){if(G.L.liq&&fx2())G.ripples.push({x,t:T})}
 let TD=null,GRAIN=null;
@@ -720,7 +717,7 @@ function buildLevel(i){mask.fill(0);mat.fill(0);const L=LV[i];G.lvl=i;G.L=L;if(L
   else if(L.id==='sky')bgL=cityRidge(H*0.6,140,420,'#1c1f44',0.3,'rgba(255,214,120,.32)').concat(cityRidge(H*0.72,80,320,'#12142e',0.55,'rgba(255,200,110,.42)'));
   else bgL=[];
   /* A third, farthest ridge: the first layer's colour mixed halfway into the map's haze (ROADMAP 2.3). Drawn only with Phase 2 on. */
-  {const lk=LOOK[L.id];if(lk&&bgL.length&&!/^(sky|pirate|beach|park)$/.test(L.id)&&typeof bgL[0].col==='string'&&bgL[0].col[0]==='#'){const c0=bgL[0].col,h=lk.haze,m=k=>Math.round(parseInt(c0.substr(1+k*2,2),16)*0.45+h[k]*0.55);
+  {const lk=L.look;if(lk&&!lk.noRidge&&bgL.length&&typeof bgL[0].col==='string'&&bgL[0].col[0]==='#'){const c0=bgL[0].col,h=lk.haze,m=k=>Math.round(parseInt(c0.substr(1+k*2,2),16)*0.45+h[k]*0.55);
     bgL.unshift(Object.assign(ridge(H*0.44,240,4,'rgb('+m(0)+','+m(1)+','+m(2)+')',0.15),{far:1}))}}
   G.bub=[];for(let k=0;k<40;k++)G.bub.push({x:Math.random(),y:Math.random(),r:R(1,3.5),s:R(12,40)});
   G.stars=[];for(let k=0;k<160;k++)G.stars.push({x:Math.random(),y:Math.random(),d:R(0.2,1),r:Math.random()<0.1?2:1,a:R(0.3,1)})}
@@ -1153,7 +1150,7 @@ function drawBG(){ctx.setTransform(dpr,0,0,dpr,0,0);const l=G.L.id;let gr=ctx.cr
     ctx.fillStyle='rgba(150,220,70,.5)';for(let i=0;i<14;i++){const b=G.bub[i];b.y+=b.s*0.0009;if(b.y>1.02)b.y=-0.02;ctx.fillRect(b.x*vw,b.y*vh,1.5,6)}}
   if(l==='hell'){ctx.strokeStyle='rgba(20,8,8,.75)';ctx.lineWidth=2.5;for(let i=0;i<5;i++){const x0=((i*vw/4.4+60-cam.x*cam.s*0.12)%vw+vw)%vw,len=vh*(0.18+hs(i,9)*0.25),sw=Math.sin(T*0.7+i)*6;for(let y=0;y<len;y+=11){ctx.beginPath();ctx.ellipse(x0+sw*y/len,y,3,5.5,0,0,7);ctx.stroke()}}}
   if(l==='cinder'||l==='hell'){for(const b of G.bub){b.y-=b.s*0.0008;if(b.y<-0.02)b.y=1.02;ctx.fillStyle='rgba(255,'+Math.round(120+b.r*30)+',50,'+(0.35+0.4*Math.sin(T*3+b.s))+')';ctx.fillRect(b.x*vw+Math.sin(T+b.s)*8,b.y*vh,b.r,b.r)}}
-  const f2=fx2(),lk=LOOK[l];
+  const f2=fx2(),lk=G.L.look;
   /* Haze (ROADMAP 2.3) sits between background layers, never over the nearest one, and only covers the lower part of the screen
      where it is visible: a full-screen fill per layer cost several ms a frame on software rendering. */
   let lastBg=-1;for(let i=0;i<bgL.length;i++)if(!bgL[i].add)lastBg=i;
@@ -1270,7 +1267,7 @@ function drawCrate(cr){const c=ctx;c.save();c.translate(cr.x,cr.y);
   c.fillStyle='#9a6b34';c.fillRect(-10,-10,20,20);c.strokeStyle='#4f3415';c.lineWidth=2;c.strokeRect(-10,-10,20,20);c.beginPath();c.moveTo(-10,-10);c.lineTo(10,10);c.stroke();
   c.fillStyle='#ffd23f';c.fillRect(-10,-2,20,4);c.restore()}
 
-function drawLiq(){const q=G.L.liq,wy=G.L.liqY||G.L.deathY,wv=x=>wy-4+Math.sin(x*q.f+T*q.s)*q.a,bot=G.L.liqBehind?H:H+2000,f2=fx2(),lk=LOOK[G.L.id]||{};
+function drawLiq(){const q=G.L.liq,wy=G.L.liqY||G.L.deathY,wv=x=>wy-4+Math.sin(x*q.f+T*q.s)*q.a,bot=G.L.liqBehind?H:H+2000,f2=fx2(),lk=G.L.look||{};
   if(f2&&lk.lava){ctx.globalCompositeOperation='lighter';const g=ctx.createLinearGradient(0,wy-170,0,wy);g.addColorStop(0,'rgba(255,90,20,0)');g.addColorStop(1,'rgba(255,120,40,'+(0.3+0.08*Math.sin(T*1.7))+')');ctx.fillStyle=g;ctx.fillRect(-2000,wy-170,W+4000,170);ctx.globalCompositeOperation='source-over'}
   ctx.fillStyle=q.fill;ctx.beginPath();ctx.moveTo(-2000,bot);for(let x=-2000;x<=W+2000;x+=40)ctx.lineTo(x,wv(x));ctx.lineTo(W+2000,bot);ctx.closePath();ctx.fill();
   ctx.strokeStyle=q.top;ctx.lineWidth=q.lw;ctx.beginPath();for(let x=-2000;x<=W+2000;x+=40)ctx.lineTo(x,wv(x));ctx.stroke();
@@ -1318,7 +1315,7 @@ function render(){drawBG();const sx=G.shake?R(-G.shake,G.shake):0,sy=G.shake?R(-
   ctx.setTransform(dpr,0,0,dpr,0,0);
   if(G.L.under){ctx.fillStyle='rgba(0,70,130,.10)';ctx.fillRect(0,0,vw,vh)}
   if(G.storm){ctx.fillStyle='rgba(196,110,60,.22)';ctx.fillRect(0,0,vw,vh);ctx.fillStyle='rgba(240,170,120,.55)';const dir=Math.sign(G.wind)||1;for(const b of G.bub){b.x=((b.x+dir*b.s*0.00045)%1+1)%1;ctx.fillRect(b.x*vw,b.y*vh+Math.sin(T*3+b.s)*6,b.r*9,b.r*0.7)}}
-  if(fx2()){const lk=LOOK[G.L.id];if(lk){const g=lk.grade;ctx.globalCompositeOperation='soft-light';ctx.fillStyle='rgba('+g[0]+','+g[1]+','+g[2]+','+Math.min(1,g[3]*1.6)+')';ctx.fillRect(0,0,vw,vh);ctx.globalCompositeOperation='source-over';
+  if(fx2()){const lk=G.L.look;if(lk){const g=lk.grade;ctx.globalCompositeOperation='soft-light';ctx.fillStyle='rgba('+g[0]+','+g[1]+','+g[2]+','+Math.min(1,g[3]*1.6)+')';ctx.fillRect(0,0,vw,vh);ctx.globalCompositeOperation='source-over';
     const vg=ctx.createRadialGradient(vw/2,vh/2,Math.min(vw,vh)*0.45,vw/2,vh/2,Math.hypot(vw,vh)*0.62);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,'+lk.vig+')');ctx.fillStyle=vg;ctx.fillRect(0,0,vw,vh)}}
   if(G.flash>0){ctx.fillStyle='rgba(255,252,235,'+Math.min(1,G.flash)+')';ctx.fillRect(0,0,vw,vh)}}
 
@@ -1329,11 +1326,7 @@ function render(){drawBG();const sx=G.shake?R(-G.shake,G.shake):0,sy=G.shake?R(-
    heat shimmer over lava and around fire, and a shockwave ripple that bends the picture outwards from each blast.
    No library: three small shaders. If WebGL is missing or the context is lost, or graphics are on Low, the overlay is hidden
    and the 2D canvas shows through unchanged. On for every map since sign-off; #nogl turns it off. */
-/* Per-map bloom: th = brightness where bloom starts (0..1), bl = bloom strength, li = strength of light from blasts and flashes. Bright daytime maps need a high threshold
-   or the whole sky would glow; night and lava maps can bloom from lower down. */
-const GLK={peaks:{th:.8,bl:.4,li:0.4},beach:{th:.8,bl:.4,li:0.4},park:{th:.8,bl:.4,li:0.4},pirate:{th:.8,bl:.4,li:0.4},canyon:{th:.78,bl:.45,li:0.45},mars:{th:.75,bl:.5,li:0.55},
-  jungle:{th:.72,bl:.5,li:0.6},scrap:{th:.72,bl:.5,li:0.6},ice:{th:.72,bl:.5,li:0.55},cinder:{th:.55,bl:.75,li:1},hell:{th:.55,bl:.75,li:1},sky:{th:.45,bl:1,li:1},
-  moon:{th:.6,bl:.7,li:1},grave:{th:.55,bl:.8,li:1},abyss:{th:.55,bl:.75,li:1},station:{th:.55,bl:.8,li:1},sewer:{th:.55,bl:.75,li:1}};
+/* Per-map bloom and light strength live in each level's fx (see the levels list). */
 let GX=null;
 /* Tells the player, under the Graphics setting, when the effects pass is off for a reason other than their choice (ROADMAP 4.4). */
 function gfxNote(t){const n=$('#gfxNote');if(n){n.textContent=t;n.hidden=!t}}
@@ -1386,7 +1379,7 @@ function glPost(){
      switch it off for the rest of the session and fall back to the plain 2D picture. #glforce skips the check and #glslow makes it trip (both for testing). */
   const pn=performance.now();if(!GX.checked&&!/glforce/.test(location.hash)){if(GX.pt){GX.pn=(GX.pn||0)+1;if(GX.pn>30){GX.ps=(GX.ps||0)+(pn-GX.pt);
     if(GX.pn>=120){GX.checked=true;if(GX.ps/90>(/glslow/.test(location.hash)?0.5:25)){GX.dead=true;GX.c.style.display='none';GX.vis=false;console.info('WebGL effects switched off: '+(GX.ps/90).toFixed(1)+' ms per frame');gfxNote('Bloom and lighting effects were switched off because this device was running slowly. Everything else is unchanged.');return}}}}GX.pt=pn}
-  const k=GLK[G.L.id]||{th:.7,bl:.6,li:.7},sx=x=>((x-cam.x)*cam.s+vw/2)*dpr,sy=y=>((y-cam.y)*cam.s+vh/2)*dpr;
+  const k=G.L.fx||{th:.7,bl:.6,li:.7},sx=x=>((x-cam.x)*cam.s+vw/2)*dpr,sy=y=>((y-cam.y)*cam.s+vh/2)*dpr;
   /* lights: explosion glows, muzzle flashes and a few fire particles, brightest eight kept */
   const ls=[];for(const p of G.parts){const a=Math.max(0,p.life/(p.max||1));
     if(p.k==='glow')ls.push([p.x,p.y,p.r*2.4,a*1.1,1,.6,.28]);else if(p.k==='muzzle')ls.push([p.x,p.y,p.r*8,a,1,.78,.42]);else if(p.k==='fire'&&p.r>10)ls.push([p.x,p.y,p.r*3,a*0.35,1,.55,.2])}
@@ -1395,7 +1388,7 @@ function glPost(){
   /* shockwaves: ring expands from the blast; big blasts (nuke, MOAB) push harder and travel further */
   const now=performance.now();WA.fill(0);if(G.waves){G.waves=G.waves.filter(w=>(now-w.t0)/1000<(w.r>70?1:0.55));
     G.waves.slice(-4).forEach((w,i)=>{const big=w.r>70,a=(now-w.t0)/1000,dur=big?1:0.55,f=1-a/dur;WA[i*4]=sx(w.x);WA[i*4+1]=sy(w.y);WA[i*4+2]=(w.r*0.5+a*(big?900:520))*cam.s*dpr;WA[i*4+3]=(big?16:Math.min(7,w.r*0.12))*f*f*dpr})}
-  const lk=LOOK[G.L.id]||{},ly=G.L.liqY||G.L.deathY;
+  const lk=G.L.look||{},ly=G.L.liqY||G.L.deathY;
   /* 1: copy the finished 2D frame in */
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,GX.scene);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,cv);
   /* 2: bright parts at quarter size, blurred twice (second time wider) */
@@ -1533,7 +1526,8 @@ function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;acc+=dt;con
 requestAnimationFrame(frame);
 /* Offline support (ROADMAP 4.3): only over https or on localhost, never from a file. */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
-window.__cc={solid,mat,explode,LV,airburst,PD,G,startGame,fire,cam,WD,ORDER,setWeapon,canUse,zoomAt,panBy,recentre,seen,damage,glState:()=>GX&&{ok:GX.ok,vis:GX.vis,dead:!!GX.dead},tick:s=>{for(let i=0;i<Math.round(s*60);i++)update(1/60)}};
+/* draw: renders one frame on demand, so tests/compare.js can check that a refactor leaves every pixel unchanged. */
+window.__cc={draw:()=>{for(let i=0;i<40;i++)camUpdate(0.05);render();glPost()},solid,mat,explode,LV,airburst,PD,G,startGame,fire,cam,WD,ORDER,setWeapon,canUse,zoomAt,panBy,recentre,seen,damage,glState:()=>GX&&{ok:GX.ok,vis:GX.vis,dead:!!GX.dead},tick:s=>{for(let i=0;i<Math.round(s*60);i++)update(1/60)}};
 }
 </script>
 </body>

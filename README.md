@@ -32,7 +32,6 @@ Add these after `#` in the address, separated by commas (for example `#unlockall
 | Switch | Effect |
 |---|---|
 | `fps` | Shows frame rate and frame time |
-| `nofx2` | Turns off the atmosphere effects, for before-and-after comparison |
 | `nogl` | Turns off the WebGL effects |
 | `glforce` | Keeps the WebGL effects on even on a slow device (testing only) |
 | `glslow` | Makes the slow-device safety net trip straight away (testing only) |
@@ -56,5 +55,7 @@ npm install
 npx playwright install chromium   # first time only
 npm test
 ```
+
+To check that a code tidy-up has not changed how anything looks, `node tests/compare.js` renders all 17 maps from your working copy and from the last commit and reports any map whose pixels differ (add a revision such as `HEAD~3` to compare against an older one).
 
 GitHub runs the same checks on every push (`.github/workflows/test.yml`). Headless tests run WebGL on a software GPU, so they cannot measure real performance: check that on a phone with `#fps`.
