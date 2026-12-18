@@ -29,6 +29,14 @@ async function open(hash, opts) {
   if (opts.seed !== undefined) {
     await page.addInitScript(seed => { let s = seed; Math.random = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }, opts.seed);
   }
+  /* A page.evaluate has no time limit of its own, so if the game ever locks up (an endless loop, or the software GPU
+     stalling) a test would hang until the CI job is killed. Give every evaluate a limit and fail with a clear message. */
+  const evaluate = page.evaluate.bind(page);
+  page.evaluate = (fn, arg) => {
+    let timer;
+    const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('page stopped responding for 60 s (map ' + (page.__map || '?') + ')')), 60000); });
+    return Promise.race([evaluate(fn, arg), limit]).finally(() => clearTimeout(timer));
+  };
   await page.goto(GAME + '#unlockall' + (hash || ''));
   await page.waitForFunction(() => !!window.__cc);
   return { browser, page, errors };
@@ -39,6 +47,7 @@ const mapIds = page => page.evaluate(() => __cc.LV.map(l => l.id));
 
 /* Start a map by id and wait until the first turn is ready to aim. */
 async function startMap(page, id, auto) {
+  page.__map = id;
   await page.evaluate(([id, auto]) => { __cc.G.autoAll = !!auto; __cc.startGame(__cc.LV.findIndex(l => l.id === id)); }, [id, auto]);
   /* A CPU-controlled game can pass through 'think' before we look, so accept any state of a game in progress. */
   await page.waitForFunction(id => { const G = __cc.G; return G.L && G.L.id === id && G.units.length > 0 && G.state && G.state !== 'over' && G.state !== 'between'; }, id, { timeout: 15000 });

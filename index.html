@@ -1037,7 +1037,7 @@ function update(dt){T+=dt;
     else if(cw.t>0&&G.crates.indexOf(cw.c)>=0){walk(u,Math.sign(cw.c.x-u.x)||1,dt);if(Math.abs(u.x-cw.lx)<0.3){cw.st+=dt;if(cw.st>0.4){doJump(u);cw.st=-0.6}}else{cw.st=0;cw.lx=u.x}}}
   if(G.state==='cpu'&&u){const ai=G.ai;ai.t+=dt;const k=clamp(ai.t/1.1,0,1),e=k*k*(3-2*k);
     if(ai.k==='target'){G.tgt={x:ai.x0+(ai.x1-ai.x0)*e,y:ai.y0+(ai.y1-ai.y0)*e};G.overview=true}
-    else if(ai.k!=='place'){let da=ai.a1-ai.a0;while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;u.aim=ai.a0+da*e;u.power=ai.p0+(ai.p1-ai.p0)*e}
+    else if(ai.k!=='place'){let da=ai.a1-ai.a0;da=isFinite(da)?((da+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI:0;u.aim=ai.a0+da*e;u.power=ai.p0+(ai.p1-ai.p0)*e}
     if(ai.t>1.4)fire()}
   if(G.state==='retreat'&&u){G.retreatT-=dt;
     if(u.alive){if(!isCpu(G.team)){if(G.hold)walk(u,G.hold,dt)}
