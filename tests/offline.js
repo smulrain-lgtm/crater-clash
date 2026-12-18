@@ -37,4 +37,4 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/p
   check(errors.length === 0, 'no script errors', errors);
   await browser.close(); server.close();
   process.exitCode = summary('Offline') ? 1 : 0;
-})().catch(e => { console.error(e); process.exitCode = 1; });
+})().catch(e => { console.error(e); process.exit(1); });  // exit even if a browser is still open

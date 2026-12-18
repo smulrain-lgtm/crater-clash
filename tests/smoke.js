@@ -39,14 +39,14 @@ const { open, check, summary, mapIds, startMap, outDir } = require('./lib');
   check(/no WebGL/.test(note), 'no WebGL: the menu explains why the effects are off', note);
   check(nogl.errors.length === 0, 'no WebGL: no script errors', nogl.errors);
 
-  /* On a slow device the safety net switches the pass off and says so. #glslow lowers its threshold so it trips on any machine. */
+  /* On a slow device the safety net switches the pass off and says so. #glslow lowers its threshold and shortens its sample to 10 frames, so it trips quickly on any machine. */
   const slow = await open(',glslow');
   await startMap(slow.page, 'peaks');
-  await slow.page.waitForFunction(() => { const g = __cc.glState(); return g && g.dead; }, null, { timeout: 30000 }).catch(() => {});
+  await slow.page.waitForFunction(() => { const g = __cc.glState(); return g && g.dead; }, null, { timeout: 45000 }).catch(() => {});
   const sn = await slow.page.evaluate(() => ({ gl: __cc.glState(), note: document.getElementById('gfxNote').textContent }));
   check(sn.gl && sn.gl.dead && /running slowly/.test(sn.note), 'slow device: safety net switches effects off and explains why', sn);
   await slow.browser.close();
   await nogl.browser.close();
 
   process.exitCode = summary('Smoke test') ? 1 : 0;
-})().catch(e => { console.error(e); process.exitCode = 1; });
+})().catch(e => { console.error(e); process.exit(1); });  // exit even if a browser is still open

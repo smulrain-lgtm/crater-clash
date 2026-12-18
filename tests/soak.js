@@ -25,4 +25,4 @@ const MAX_TURN = 40;    // simulated seconds a single turn may take before it co
   check(errors.length === 0, 'no script errors', errors);
   await browser.close();
   process.exitCode = summary('Soak') ? 1 : 0;
-})().catch(e => { console.error(e); process.exitCode = 1; });
+})().catch(e => { console.error(e); process.exit(1); });  // exit even if a browser is still open

@@ -1376,9 +1376,9 @@ function glPost(){
   if(!GX)glInit();if(!GX.ok)return;const gl=GX.gl;glSize();
   if(!GX.vis){GX.c.style.display='block';GX.vis=true;GX.pt=0}
   /* Safety net: time 90 frames after a short warm-up. If the pass drags the game below about 40 fps on this device,
-     switch it off for the rest of the session and fall back to the plain 2D picture. #glforce skips the check and #glslow makes it trip (both for testing). */
-  const pn=performance.now();if(!GX.checked&&!/glforce/.test(location.hash)){if(GX.pt){GX.pn=(GX.pn||0)+1;if(GX.pn>30){GX.ps=(GX.ps||0)+(pn-GX.pt);
-    if(GX.pn>=120){GX.checked=true;if(GX.ps/90>(/glslow/.test(location.hash)?0.5:25)){GX.dead=true;GX.c.style.display='none';GX.vis=false;console.info('WebGL effects switched off: '+(GX.ps/90).toFixed(1)+' ms per frame');gfxNote('Bloom and lighting effects were switched off because this device was running slowly. Everything else is unchanged.');return}}}}GX.pt=pn}
+     switch it off for the rest of the session and fall back to the plain 2D picture. #glforce skips the check; #glslow makes it trip after only 10 frames (both for testing). */
+  const pn=performance.now(),sl=/glslow/.test(location.hash),wu=sl?2:30,nf=sl?10:120;if(!GX.checked&&!/glforce/.test(location.hash)){if(GX.pt){GX.pn=(GX.pn||0)+1;if(GX.pn>wu){GX.ps=(GX.ps||0)+(pn-GX.pt);
+    if(GX.pn>=nf){GX.checked=true;if(GX.ps/(nf-wu)>(sl?0.5:25)){GX.dead=true;GX.c.style.display='none';GX.vis=false;console.info('WebGL effects switched off: '+(GX.ps/(nf-wu)).toFixed(1)+' ms per frame');gfxNote('Bloom and lighting effects were switched off because this device was running slowly. Everything else is unchanged.');return}}}}GX.pt=pn}
   const k=G.L.fx||{th:.7,bl:.6,li:.7},sx=x=>((x-cam.x)*cam.s+vw/2)*dpr,sy=y=>((y-cam.y)*cam.s+vh/2)*dpr;
   /* lights: explosion glows, muzzle flashes and a few fire particles, brightest eight kept */
   const ls=[];for(const p of G.parts){const a=Math.max(0,p.life/(p.max||1));

@@ -53,4 +53,4 @@ function withHook(html) { return html.includes('window.__cc={draw:') ? html : ht
   for (const id of Object.keys(shots[ref])) if (!(id in shots.working)) { diff++; console.log('  MISSING  ' + id); }
   console.log(diff ? diff + ' map(s) look different from ' + ref : 'All ' + ids.length + ' maps identical to ' + ref);
   process.exitCode = diff ? 1 : 0;
-})().catch(e => { console.error(e); process.exitCode = 1; });
+})().catch(e => { console.error(e); process.exit(1); });  // exit even if a browser is still open
